@@ -20,6 +20,8 @@ O subconjunto tem 5000 terremotos e 5000 ruídos dos canais HH e EH, com os terr
 Com Python 3.12:
 
 ```bash
+git clone https://github.com/pedrorvn/detec-o-terremoto-cnn.git
+cd detec-o-terremoto-cnn
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

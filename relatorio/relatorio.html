@@ -445,8 +445,10 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
 
 <!-- ===================== APÊNDICE ===================== -->
 <h2 id="apendice">Apêndice: como reproduzir</h2>
-<p>O código está organizado em módulos na pasta <code>src/</code> e o projeto completo roda pelo notebook <code>notebooks/deteccao_terremotos.ipynb</code>. Com Python 3.12:</p>
-<pre>python -m venv .venv
+<p>O código está organizado em módulos na pasta <code>src/</code> e o projeto completo roda pelo notebook <code>notebooks/deteccao_terremotos.ipynb</code>. Tudo está no repositório <a href="https://github.com/pedrorvn/detec-o-terremoto-cnn">github.com/pedrorvn/detec-o-terremoto-cnn</a>. Com Python 3.12:</p>
+<pre>git clone https://github.com/pedrorvn/detec-o-terremoto-cnn.git
+cd detec-o-terremoto-cnn
+python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 

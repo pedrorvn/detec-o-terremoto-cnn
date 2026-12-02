@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detecção de terremotos com CNN</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --muted: #5a5a60; --rule: #d6d6dc; --accent: #9b2226; --soft: #f5f3ef;
+  }
+  @page {
+    size: A4; margin: 22mm 20mm 22mm 20mm;
+    @bottom-center { content: counter(page); font: 9pt Georgia, serif; color: #777; }
+  }
+  @page :first { @bottom-center { content: none; } }
+  html { background: #fff; }
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 10.8pt; line-height: 1.5; color: var(--ink);
+         max-width: 170mm; margin: 0 auto; padding: 0 16px; background: #fff; }
+  h1, h2, h3, h4 { font-family: "Helvetica Neue", Arial, sans-serif; color: #111; line-height: 1.25; }
+  h2 { font-size: 16pt; margin: 0 0 10px; padding-bottom: 4px; border-bottom: 2px solid var(--accent); break-before: page; }
+  h3 { font-size: 12.5pt; margin: 18px 0 6px; }
+  h4 { font-size: 11pt; margin: 14px 0 4px; color: #333; }
+  p { margin: 0 0 9px; text-align: justify; hyphens: auto; }
+  ul, ol { margin: 0 0 9px 0; padding-left: 22px; }
+  li { margin-bottom: 3px; }
+  figure { margin: 14px 0 16px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 9.2pt; color: var(--muted); text-align: left; margin-top: 6px; line-height: 1.4; }
+  figcaption b { color: #222; }
+  .src { font-style: italic; }
+  .eq { text-align: center; margin: 10px 0 12px; font-size: 11.5pt; break-inside: avoid; }
+  .eq i { font-family: Georgia, serif; }
+  .frac { display: inline-block; vertical-align: middle; text-align: center; }
+  .frac > span { display: block; padding: 0 3px; }
+  .frac > span:first-child { border-bottom: 1px solid #333; }
+  table { border-collapse: collapse; margin: 8px auto 14px; font-size: 9.6pt; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 4px 9px; text-align: center; }
+  th { font-family: "Helvetica Neue", Arial, sans-serif; font-weight: 600; border-bottom: 1.5px solid #555; }
+  td:first-child, th:first-child { text-align: left; }
+  .tcap { font-size: 9.2pt; color: var(--muted); text-align: center; margin-bottom: 2px; }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 8px 12px; margin: 10px 0 14px; break-inside: avoid; }
+  .box p:last-child { margin-bottom: 0; }
+  code { font-family: Menlo, monospace; font-size: 9pt; background: #f0f0f2; padding: 0 3px; border-radius: 2px; }
+  pre { font-family: Menlo, monospace; font-size: 8.6pt; background: #f4f4f6; padding: 8px 10px; white-space: pre-wrap; break-inside: avoid; }
+  /* capa */
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .top { font-family: "Helvetica Neue", Arial, sans-serif; color: var(--muted); font-size: 10pt; letter-spacing: .04em; }
+  .cover h1 { font-size: 25pt; margin: 0 0 14px; border: none; }
+  .cover .sub { font-size: 13pt; color: #444; font-family: "Helvetica Neue", Arial, sans-serif; }
+  .cover .who { font-family: "Helvetica Neue", Arial, sans-serif; font-size: 11pt; line-height: 1.6; }
+  .cover img { width: 100%; margin: 16px 0; }
+  .toc { break-before: page; }
+  .toc ol { list-style: none; padding-left: 0; }
+  .toc li { margin: 4px 0; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 10.5pt; }
+  .toc li li { margin-left: 18px; font-size: 9.8pt; color: #444; }
+  .toc a { color: inherit; text-decoration: none; }
+  /* fluxograma e arquitetura */
+  .flow { display: grid; grid-template-columns: 1fr; gap: 6px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 9pt; break-inside: avoid; }
+  .flow .row { display: flex; gap: 8px; justify-content: center; align-items: stretch; }
+  .node { border: 1.3px solid #555; border-radius: 6px; padding: 6px 9px; background: #fff; text-align: center; flex: 1; max-width: 330px; }
+  .node b { display: block; font-size: 9.6pt; margin-bottom: 2px; }
+  .node.data { background: #eef3f8; } .node.prep { background: #f3f0e8; } .node.model { background: #f6e9ea; } .node.eval { background: #eaf3ec; }
+  .arrow { text-align: center; color: #777; font-size: 12pt; line-height: 1; }
+  .arch { display: flex; align-items: flex-end; justify-content: center; gap: 5px; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 8pt; margin: 6px 0; break-inside: avoid; }
+  .layer { text-align: center; }
+  .layer .blk { margin: 0 auto 4px; border: 1.2px solid #444; border-radius: 3px; }
+  .layer .lbl { line-height: 1.25; }
+  .op { align-self: center; color: #888; font-size: 13pt; }
+  a { color: var(--accent); }
+  .refs p { text-align: left; font-size: 9.4pt; padding-left: 18px; text-indent: -18px; margin-bottom: 5px; }
+  @media (max-width: 600px) { .flow .row { flex-direction: column; align-items: center; } .arch { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+
+<!-- ===================== CAPA ===================== -->
+<section class="cover">
+  <div>
+    <div class="top">PPGEEC / UFRN · TÓPICOS ESPECIAIS · MACHINE LEARNING APLICADO A DADOS GEOFÍSICOS</div>
+    <div style="height:28mm"></div>
+    <h1>Detecção de terremotos com uma CNN sobre espectrogramas</h1>
+    <div class="sub">Comparação com o detector clássico STA/LTA no Stanford Earthquake Dataset (STEAD), com atenção aos atalhos que a rede pode aprender</div>
+    <img src="img/01_exemplos_dados.png" alt="Exemplos de sismogramas e espectrogramas">
+  </div>
+  <div class="who">
+    Pedro Rêgo Vilar Neto<br>
+    Mestrado em Engenharia de Computação, PPGEEC/UFRN<br>
+    Relatório do projeto final, dezembro de 2026
+  </div>
+</section>
+
+<!-- ===================== SUMÁRIO ===================== -->
+<section class="toc">
+  <h2 style="break-before:avoid">Sumário</h2>
+  <ol>
+    <li><a href="#resumo">Resumo</a></li>
+    <li><a href="#intro">1. Introdução</a></li>
+    <li><a href="#teoria">2. Fundamentação teórica</a>
+      <ol>
+        <li>2.1 Sismogramas, ondas P e S e relação sinal-ruído</li>
+        <li>2.2 O problema de detecção</li>
+        <li>2.3 O detector STA/LTA</li>
+        <li>2.4 Espectrograma</li>
+        <li>2.5 Redes neurais convolucionais</li>
+        <li>2.6 Métricas de avaliação</li>
+        <li>2.7 Aprendizado por atalho e aumento de dados</li>
+      </ol></li>
+    <li><a href="#literatura">3. Trabalhos relacionados</a></li>
+    <li><a href="#dados">4. Dados: o STEAD</a></li>
+    <li><a href="#pipeline">5. Pipeline proposto</a>
+      <ol>
+        <li>5.1 Visão geral</li>
+        <li>5.2 Obtenção dos dados sem baixar 91 GB</li>
+        <li>5.3 Seleção e divisão por estação</li>
+        <li>5.4 Vieses encontrados e limpeza</li>
+        <li>5.5 Pré-processamento e espectrogramas</li>
+        <li>5.6 Configuração do STA/LTA</li>
+        <li>5.7 Arquitetura e treino da CNN</li>
+        <li>5.8 Teste deslocado e aumento de dados</li>
+      </ol></li>
+    <li><a href="#resultados">6. Resultados</a></li>
+    <li><a href="#discussao">7. Discussão</a></li>
+    <li><a href="#conclusao">8. Conclusões e limitações</a></li>
+    <li><a href="#refs">Referências</a></li>
+    <li><a href="#apendice">Apêndice: como reproduzir</a></li>
+  </ol>
+</section>
+
+<!-- ===================== RESUMO ===================== -->
+<h2 id="resumo">Resumo</h2>
+<p>Este trabalho testa se uma CNN aplicada a espectrogramas detecta terremotos em sismogramas melhor que o detector clássico. Usei registros de 60 s com três componentes do Stanford Earthquake Dataset (STEAD) e comparei a CNN com o detector clássico STA/LTA. Os dados foram baixados de forma parcial, lendo do servidor só os traços escolhidos, e divididos em treino, validação e teste por estação, para que o teste só tivesse estações nunca vistas pela rede.</p>
+<p>A primeira CNN treinada chegou a F1 de 0,991 no teste, mas detectou zero terremotos quando a chegada da onda P foi deslocada para outra posição da janela: a rede tinha aprendido que, no STEAD, os terremotos começam quase sempre nos primeiros 10 s. Também encontrei diferenças entre as classes que não vêm do sismo: tipo de canal, processamento diferente dos traços de terremoto em canais BH, componentes zeradas e lacunas. Depois de retirar esses vieses e treinar com deslocamentos aleatórios no tempo, a CNN teve F1 entre 0,960 e 0,973 (três sementes), contra 0,869 do STA/LTA, e o resultado não muda com a P deslocada.</p>
+<p>A vantagem da CNN está nos terremotos fracos. Abaixo de 5 dB de SNR, o STA/LTA detecta 46% dos terremotos e a CNN 87%. Entre 5 e 10 dB, são 65% contra 94%. Acima de 20 dB os dois detectam praticamente tudo. O resultado concorda com a literatura (CRED, EQTransformer) e mostra que, sem testes de controle, um número alto no STEAD não garante que a rede aprendeu a detectar terremotos.</p>
+
+<!-- ===================== 1. INTRODUÇÃO ===================== -->
+<h2 id="intro">1. Introdução</h2>
+<p>Redes de estações sismológicas registram o movimento do solo de forma contínua, e a primeira etapa do monitoramento é decidir em que trechos há um terremoto. Os terremotos grandes são fáceis de ver, mas a maioria dos eventos é pequena e chega perto do nível do ruído. Encontrar esses eventos aumenta os catálogos sísmicos e ajuda a entender falhas, sismicidade induzida e vulcões. Por isso a detecção automática é um problema antigo da sismologia.</p>
+<p>O método mais usado na prática ainda é o STA/LTA (Allen, 1978), que dispara quando a energia recente do sinal fica muito maior que a energia média de fundo. Ele é simples e rápido, mas depende só de amplitude: quando o terremoto é fraco, a razão de energias quase não muda e o detector falha. Ruídos impulsivos, como passagem de veículos, também disparam o STA/LTA.</p>
+<p>Uma alternativa é olhar a forma do sinal, e não só a energia. O espectrograma transforma o registro numa imagem de tempo por frequência, onde um terremoto e um ruído com a mesma energia podem ter formas bem diferentes, e uma CNN pode aprender essas formas. A pergunta deste projeto é se essa ideia funciona e em que casos ela ganha do STA/LTA.</p>
+<div class="box">
+<p><b>Objetivo.</b> Treinar uma CNN pequena sobre espectrogramas de três componentes para classificar registros de 60 s como terremoto ou ruído, comparar com o STA/LTA no mesmo conjunto de teste e medir o recall dos dois métodos por faixa de SNR e de magnitude.</p>
+</div>
+<p>As contribuições do trabalho, além da comparação, são três: uma forma de usar o STEAD lendo só os traços necessários; a identificação de vieses no STEAD que deixam a classificação artificialmente fácil; e um teste de controle simples (deslocar a onda P dentro da janela) que expõe quando a rede aprendeu um atalho.</p>
+
+<!-- ===================== 2. TEORIA ===================== -->
+<h2 id="teoria">2. Fundamentação teórica</h2>
+
+<h3>2.1 Sismogramas, ondas P e S e relação sinal-ruído</h3>
+<p>Um sismômetro mede a velocidade (ou aceleração) do solo em três direções: vertical (Z), norte-sul (N) e leste-oeste (E). O registro de cada direção é uma componente do sismograma. Quando ocorre um terremoto, a energia sai da fonte como ondas elásticas. A primeira a chegar é a onda P, de compressão, mais rápida e em geral mais forte na componente vertical. Depois vem a onda S, de cisalhamento, mais lenta e mais forte nas componentes horizontais. Em seguida vem a coda, uma cauda de energia espalhada que decai aos poucos. Antes da P o registro contém só ruído: vento, mar, tráfego, máquinas e o próprio instrumento.</p>
+<figure>
+  <img src="img/lit_stead_terremoto.png" style="width:72%" alt="Exemplo de terremoto do STEAD">
+  <figcaption><b>Figura 1.</b> Um terremoto do STEAD nas três componentes, com a chegada da P (azul), da S (vermelho) e o fim da coda (ciano). <span class="src">Fonte: repositório do STEAD, Mousavi et al. (2019), licença CC BY 4.0.</span></figcaption>
+</figure>
+<p>A diferença de tempo entre P e S cresce com a distância entre a fonte e a estação, e a amplitude depende da magnitude e da distância. Um terremoto pequeno perto da estação pode ser bem visível, e um terremoto grande e distante pode chegar fraco, longo e com pouca energia em alta frequência, porque a Terra atenua mais as altas frequências ao longo do caminho.</p>
+<p>A relação sinal-ruído (SNR) compara a energia do trecho com o terremoto à energia do trecho de ruído antes da P, em decibéis:</p>
+<div class="eq">SNR<sub>dB</sub> = 10 log<sub>10</sub> ( <i>P</i><sub>sinal</sub> / <i>P</i><sub>ruído</sub> )</div>
+<p>Com SNR de 0 dB, o sinal tem a mesma potência do ruído. Com 20 dB, tem 100 vezes mais. O STEAD fornece um SNR por componente, calculado pelos autores, e neste trabalho usei a média das três. A SNR é a medida mais direta da dificuldade da detecção, mais até que a magnitude.</p>
+
+<h3>2.2 O problema de detecção</h3>
+<p>Detectar um terremoto num registro contínuo pode ser visto de duas formas. Na primeira, uma janela desliza sobre o registro e cada janela recebe uma nota de "há terremoto". Na segunda, mais simples e usada aqui, o problema é uma classificação binária de janelas já cortadas: cada registro de 60 s é terremoto (classe 1) ou ruído (classe 0). A versão em janelas é a base da versão contínua, mas ignora problemas como eventos cortados na borda da janela e a taxa de alarmes falsos por dia.</p>
+<p>Os dois erros possíveis têm custos diferentes. Um terremoto perdido (falso negativo) reduz o catálogo. Um alarme falso (falso positivo) gera trabalho para o analista e, em monitoramento contínuo, acontece muitas vezes por dia porque o ruído é muito mais comum que os terremotos.</p>
+
+<h3>2.3 O detector STA/LTA</h3>
+<p>O STA/LTA (short-term average / long-term average) calcula, em cada instante, a energia média do sinal numa janela curta e numa janela longa que terminam naquele instante. Na versão clássica, implementada no ObsPy como <code>classic_sta_lta</code>:</p>
+<div class="eq">
+STA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>s</sub></span></span> Σ<sub><i>k</i>=<i>i</i>−<i>N</i><sub>s</sub>+1</sub><sup><i>i</i></sup> <i>x</i><sub><i>k</i></sub><sup>2</sup>
+&nbsp;&nbsp;&nbsp;
+LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></span></span> Σ<sub><i>k</i>=<i>i</i>−<i>N</i><sub>l</sub>+1</sub><sup><i>i</i></sup> <i>x</i><sub><i>k</i></sub><sup>2</sup>
+&nbsp;&nbsp;&nbsp;
+<i>r</i>(<i>i</i>) = STA(<i>i</i>) / LTA(<i>i</i>)
+</div>
+<p>em que <i>x</i> é o sinal filtrado e <i>N</i><sub>s</sub> e <i>N</i><sub>l</sub> são os tamanhos das janelas em amostras. No ruído estacionário as duas médias são parecidas e a razão fica perto de 1. Na chegada da P, a janela curta enche de energia antes da longa e a razão sobe. O detector dispara quando a razão passa de um limiar. Como as duas janelas precisam estar cheias, o ObsPy deixa a razão zerada nas primeiras <i>N</i><sub>l</sub> amostras.</p>
+<p>A escolha das janelas é um compromisso (Trnkoczy, 2012). Uma STA curta reage rápido a chegadas impulsivas mas também a picos de ruído. Uma LTA longa dá uma referência de fundo estável, mas demora para ficar disponível. O limiar troca recall por precisão: limiares baixos detectam mais terremotos e mais ruídos. O ponto fraco do método é que ele só enxerga energia, então um terremoto cuja energia é parecida com a do ruído não muda a razão.</p>
+<figure>
+  <img src="img/04_stalta_exemplo.png" style="width:88%" alt="Exemplo de STA/LTA">
+  <figcaption><b>Figura 2.</b> STA/LTA num terremoto de SNR 9,6 dB do conjunto de teste. Com STA de 1 s e LTA de 5 s (vermelho) a razão passa do limiar logo após a P. Com LTA de 10 s (cinza) a razão fica zerada nos primeiros 10 s, a chegada da P cai nesse trecho e o detector não dispara.</figcaption>
+</figure>
+
+<h3>2.4 Espectrograma</h3>
+<p>O espectrograma mostra como o conteúdo de frequência do sinal muda no tempo. Ele é calculado pela transformada de Fourier de tempo curto (STFT): o sinal é cortado em janelas curtas e sobrepostas, cada janela é multiplicada por uma função suave <i>w</i> que evita bordas bruscas, e calcula-se o espectro de cada uma:</p>
+<div class="eq"><i>X</i>(<i>m</i>, <i>f</i>) = Σ<sub><i>n</i></sub> <i>x</i>[<i>n</i>] <i>w</i>[<i>n</i> − <i>mH</i>] e<sup>−j2π<i>fn</i>/<i>F</i><sub>s</sub></sup> &nbsp;&nbsp;&nbsp;&nbsp; <i>S</i>(<i>m</i>, <i>f</i>) = log<sub>10</sub> |<i>X</i>(<i>m</i>, <i>f</i>)|<sup>2</sup></div>
+<p>em que <i>m</i> é o índice da janela, <i>H</i> é o passo entre janelas e <i>F</i><sub>s</sub> é a taxa de amostragem. Cada coluna do espectrograma é o espectro de uma janela, e o resultado é uma imagem com tempo no eixo horizontal e frequência no vertical. O logaritmo comprime a grande faixa de amplitudes, de modo que tanto o ruído quanto o terremoto fiquem visíveis.</p>
+<p>O tamanho da janela define um compromisso: janelas longas separam melhor as frequências, janelas curtas localizam melhor os eventos no tempo. Com janela de 1 s a 100 Hz, a resolução é de 1 Hz e, com passo de 0,5 s, uma chegada fica localizada dentro de meio segundo, o que basta para ver a P e a S.</p>
+<figure>
+  <img src="img/teoria_espectrograma.png" alt="Construção do espectrograma">
+  <figcaption><b>Figura 3.</b> Como o espectrograma é montado. (a) Sinal com três janelas de 1 s: antes da P, logo após a P e na coda. (b) O espectro de cada janela: depois da chegada a energia sobe abaixo de 15 Hz. (c) O espectrograma junta esses espectros lado a lado; as linhas verticais marcam as três janelas. O terremoto aparece como uma mancha clara que começa na P e decai na coda.</figcaption>
+</figure>
+<p>Para um classificador, o espectrograma tem uma vantagem sobre o sinal bruto: terremoto e ruído podem ter a mesma energia total, mas costumam ter formas diferentes no plano tempo-frequência. O terremoto começa de repente em várias frequências ao mesmo tempo e depois decai. O ruído costuma ser estacionário, com faixas horizontais de frequência fixa (máquinas, rede elétrica), ou pulsos muito curtos. A CNN pode aprender essas formas como se fossem padrões numa imagem.</p>
+
+<h3>2.5 Redes neurais convolucionais</h3>
+<p>Uma rede neural convolucional (CNN) é formada por camadas que aplicam filtros pequenos sobre a imagem. Numa camada convolucional, cada filtro é uma matriz de pesos (aqui 3×3 em cada canal de entrada) que desliza sobre a imagem e, em cada posição, calcula uma soma ponderada:</p>
+<div class="eq"><i>z</i><sub><i>c</i></sub>(<i>u</i>, <i>v</i>) = <i>b</i><sub><i>c</i></sub> + Σ<sub><i>c'</i></sub> Σ<sub><i>p</i>,<i>q</i></sub> <i>W</i><sub><i>c</i>,<i>c'</i></sub>(<i>p</i>, <i>q</i>) · <i>a</i><sub><i>c'</i></sub>(<i>u</i>+<i>p</i>, <i>v</i>+<i>q</i>) &nbsp;&nbsp;&nbsp;&nbsp; ReLU(<i>z</i>) = max(0, <i>z</i>)</div>
+<p>O resultado de cada filtro é um mapa de ativação, que fica alto onde aquele padrão local aparece. Como o mesmo filtro é usado em toda a imagem, um padrão é reconhecido em qualquer posição, e a rede tem bem menos parâmetros que uma rede totalmente conectada. A ReLU zera os valores negativos e dá à rede a não linearidade necessária para combinar padrões.</p>
+<p>O max pooling reduz cada bloco de 2×2 ao seu maior valor. Isso diminui a resolução pela metade e deixa a rede menos sensível a pequenos deslocamentos. Empilhando blocos de convolução, ReLU e pooling, as primeiras camadas reagem a bordas e texturas simples e as últimas a padrões maiores e mais específicos, como "começo brusco em várias frequências". Por fim, uma camada densa combina todos os mapas numa nota.</p>
+<p>A saída passa pela função sigmoide, que transforma a nota <i>s</i> numa probabilidade, e o treino minimiza a entropia cruzada binária entre a probabilidade prevista <i>p</i> e o rótulo <i>y</i>:</p>
+<div class="eq"><i>p</i> = σ(<i>s</i>) = <span class="frac"><span>1</span><span>1 + e<sup>−<i>s</i></sup></span></span> &nbsp;&nbsp;&nbsp;&nbsp; <i>L</i> = − [ <i>y</i> log <i>p</i> + (1 − <i>y</i>) log(1 − <i>p</i>) ]</div>
+<p>Os pesos são ajustados por gradiente descendente com o otimizador Adam (Kingma e Ba, 2015), que adapta o passo de cada peso a partir da média e da variância dos gradientes recentes. Para reduzir o sobreajuste usei dropout (Srivastava et al., 2014), que desliga neurônios ao acaso durante o treino, e guardei a época com menor perda na validação.</p>
+
+<h3>2.6 Métricas de avaliação</h3>
+<p>Com VP (verdadeiros positivos, terremotos detectados), FP (alarmes falsos) e FN (terremotos perdidos):</p>
+<div class="eq">precisão = <span class="frac"><span>VP</span><span>VP + FP</span></span> &nbsp;&nbsp;&nbsp; recall = <span class="frac"><span>VP</span><span>VP + FN</span></span> &nbsp;&nbsp;&nbsp; F1 = <span class="frac"><span>2 · precisão · recall</span><span>precisão + recall</span></span></div>
+<p>A precisão diz quantos alarmes eram terremotos. O recall diz quantos terremotos foram detectados. O F1 é a média harmônica dos dois. A matriz de confusão mostra os quatro casos. Para comparar os métodos nas situações difíceis, o recall também foi calculado separadamente por faixa de SNR e de magnitude. Na seção 6.4 aparece ainda a AUC, a área sob a curva ROC, que vale 0,5 para um classificador que acerta ao acaso e 1 para um perfeito.</p>
+
+<h3>2.7 Aprendizado por atalho e aumento de dados</h3>
+<p>Uma rede neural minimiza a função de custo do jeito mais fácil que os dados permitirem. Se existir uma pista simples que separe as classes no conjunto de treino, mesmo sem relação com o fenômeno, a rede vai usá-la. Geirhos et al. (2020) chamam isso de aprendizado por atalho (shortcut learning). O exemplo clássico é um classificador de imagens que reconhece vacas pela grama do fundo. O problema é que o atalho funciona também no teste, quando o teste vem da mesma fonte, e a métrica fica alta sem que a rede tenha aprendido a tarefa.</p>
+<p>Em dados sísmicos, possíveis atalhos são diferenças de instrumento, de processamento ou de recorte entre as classes. A forma de descobrir um atalho é criar testes de controle, em que a pista é retirada mas a tarefa continua a mesma. Se o desempenho cair, a rede dependia da pista. A forma de corrigir é retirar a pista dos dados ou usar aumento de dados (data augmentation): transformações aleatórias no treino que mudam a pista sem mudar o rótulo, como deslocar o evento dentro da janela.</p>
+
+<!-- ===================== 3. LITERATURA ===================== -->
+<h2 id="literatura">3. Trabalhos relacionados</h2>
+<p>Além do STA/LTA (Allen, 1978), a detecção clássica inclui o casamento de forma de onda (template matching), que acha eventos parecidos com eventos já conhecidos, e o FAST, que busca formas de onda repetidas sem modelos prévios. Os métodos de aprendizado profundo apareceram com força a partir de 2018.</p>
+<p>O ConvNetQuake (Perol et al., 2018) foi um dos primeiros: uma CNN 1D sobre o sinal bruto, que detecta e localiza aproximadamente terremotos em Oklahoma. O PhaseNet (Zhu e Beroza, 2019) usa uma rede em U para marcar as chegadas de P e S em cada amostra do sinal.</p>
+<p>O CRED (Mousavi et al., 2019b) é o trabalho mais próximo deste projeto, porque usa como entrada os espectrogramas das três componentes. A rede combina convoluções residuais com camadas LSTM bidirecionais e foi treinada com cerca de 500 mil registros de 30 s do norte da Califórnia. Os autores relatam precisão acima de 96% e recall acima de 99%. No mesmo artigo, com SNR de 7 dB o CRED detectou 80% dos eventos, contra 27% do STA/LTA e 3% do template matching. É o mesmo comportamento encontrado aqui, com outros dados.</p>
+<figure>
+  <img src="img/lit_cred_arquitetura.png" style="width:52%" alt="Arquitetura do CRED">
+  <figcaption><b>Figura 4.</b> Arquitetura do CRED. A entrada são os espectrogramas das componentes Z, N e E, seguidos de convoluções 2D com conexões residuais, camadas LSTM e camadas densas que dão a probabilidade de terremoto ao longo do tempo. <span class="src">Fonte: Mousavi et al. (2019b), Scientific Reports, licença CC BY 4.0.</span></figcaption>
+</figure>
+<p>O EQTransformer (Mousavi et al., 2020) foi treinado no próprio STEAD e faz ao mesmo tempo a detecção e a marcação das fases P e S, com convoluções, LSTMs e camadas de atenção. Na comparação feita no teste do STEAD, os autores relatam F1 de 1,0 para o EQTransformer, 0,98 para o CRED e 0,95 para o STA/LTA (precisão 0,91 e recall 1,0). Aplicado a dados contínuos da região de Tottori, no Japão, ele detectou e localizou 21.092 eventos, mais que o dobro dos 8.521 de um catálogo anterior do mesmo período.</p>
+<figure>
+  <img src="img/lit_eqt_arquitetura.png" style="width:56%" alt="Arquitetura do EQTransformer">
+  <figcaption><b>Figura 5.</b> Arquitetura do EQTransformer, treinado no STEAD. O sinal das três componentes passa por convoluções 1D, blocos residuais, LSTMs e atenção, e três ramos dão as probabilidades de detecção, de chegada da P e de chegada da S. <span class="src">Fonte: Mousavi et al. (2020), Nature Communications, licença CC BY 4.0.</span></figcaption>
+</figure>
+<p>Um detalhe do EQTransformer importa para este trabalho. No treino, os autores deslocam o evento ao acaso dentro da janela, criam lacunas artificiais (trechos zerados) nos registros de ruído, zeram canais inteiros ao acaso e somam ruído e um segundo evento aos traços. Essas transformações atacam justamente os atalhos que encontrei neste projeto (seção 5.4): posição fixa da P, lacunas mais comuns numa classe e canais zerados. A diferença é que aqui os atalhos foram medidos explicitamente, com testes de controle.</p>
+<p>Por fim, o SeisBench (Woollam et al., 2022) reúne conjuntos de dados e modelos de sismologia num formato comum, incluindo o STEAD na versão usada aqui.</p>
+
+<!-- ===================== 4. DADOS ===================== -->
+<h2 id="dados">4. Dados: o STEAD</h2>
+<p>O Stanford Earthquake Dataset (Mousavi et al., 2019a) é um conjunto global de sismogramas rotulados, montado para treinar modelos de aprendizado de máquina. Cada registro tem 60 s a 100 Hz (6000 amostras) nas três componentes e é rotulado como terremoto local ou ruído. Os terremotos estão a no máximo cerca de 350 km da estação. Os metadados trazem, entre outros, a chegada da P e da S em amostras, a magnitude e o tipo de magnitude, a distância epicentral, a profundidade, o SNR de cada componente, a estação e o tipo de canal.</p>
+<figure>
+  <img src="img/lit_stead_mapa.png" style="width:82%" alt="Mapa do STEAD">
+  <figcaption><b>Figura 6.</b> Visão geral do STEAD: cerca de 1,2 milhão de formas de onda, 450 mil terremotos e 19 mil horas de dados, com os epicentros coloridos pela profundidade e a distribuição das distâncias epicentrais. <span class="src">Fonte: repositório do STEAD, Mousavi et al. (2019a), licença CC BY 4.0.</span></figcaption>
+</figure>
+<p>Na versão do SeisBench usada aqui, os metadados têm 1.265.657 registros, sendo 1.030.231 de terremotos e 235.426 de ruído, de 3.288 estações. As formas de onda estão em contagens do instrumento, proporcionais à velocidade, sem remoção da resposta instrumental. A ordem das componentes no arquivo é Z, N, E. Os registros de ruído são trechos de 60 s sem eventos catalogados, como o da Figura 7.</p>
+<figure>
+  <img src="img/lit_stead_ruido.png" style="width:66%" alt="Exemplo de ruído do STEAD">
+  <figcaption><b>Figura 7.</b> Um registro de ruído do STEAD nas três componentes. <span class="src">Fonte: repositório do STEAD, Mousavi et al. (2019a), licença CC BY 4.0.</span></figcaption>
+</figure>
+
+<!-- ===================== 5. PIPELINE ===================== -->
+<h2 id="pipeline">5. Pipeline proposto</h2>
+<h3>5.1 Visão geral</h3>
+<p>A Figura 8 resume o pipeline. Os dados vêm do STEAD hospedado pelo SeisBench, passam pela seleção, divisão por estação e limpeza, e depois seguem dois caminhos: o STA/LTA na componente vertical e a CNN sobre os espectrogramas. Os dois são calibrados na validação e avaliados no mesmo teste, nas versões original e deslocada.</p>
+<figure>
+<div class="flow">
+  <div class="row"><div class="node data"><b>STEAD no SeisBench</b>1,27 milhão de registros, 91 GB num único HDF5</div></div>
+  <div class="arrow">↓</div>
+  <div class="row"><div class="node data"><b>Leitura parcial por HTTP</b>metadados (400 MB) + só os traços escolhidos (72 KB cada)</div></div>
+  <div class="arrow">↓</div>
+  <div class="row">
+    <div class="node prep"><b>Seleção</b>5000 terremotos (estratificados por SNR e magnitude) + 5000 ruídos, canais HH e EH</div>
+    <div class="node prep"><b>Divisão por estação</b>treino 70%, validação 15%, teste 15%</div>
+    <div class="node prep"><b>Limpeza</b>retira canais mortos e lacunas</div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row"><div class="node prep"><b>Pré-processamento</b>remove a média, passa-banda 1 a 45 Hz, normaliza pelo pico + versão com a P deslocada</div></div>
+  <div class="arrow">↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓</div>
+  <div class="row">
+    <div class="node model"><b>STA/LTA</b>componente Z, razão máxima no traço; janelas e limiar escolhidos na validação</div>
+    <div class="node model"><b>Espectrogramas → CNN</b>imagem 3×45×119, deslocamento aleatório no treino, 3 sementes; limiar na validação</div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row"><div class="node eval"><b>Avaliação no teste (estações nunca vistas)</b>precisão, recall, F1, matriz de confusão, recall por SNR e magnitude, teste deslocado, análise dos erros</div></div>
+</div>
+<figcaption><b>Figura 8.</b> Pipeline do projeto, do download à avaliação.</figcaption>
+</figure>
+
+<h3>5.2 Obtenção dos dados sem baixar 91 GB</h3>
+<p>O SeisBench baixa o STEAD inteiro (91 GB) na primeira vez que é usado, e o repositório original divide os dados em partes de 13,7 a 15,7 GB, sendo uma só de ruído. Para ter as duas classes seria preciso baixar pelo menos 28 GB. Examinando o arquivo do SeisBench, vi que os traços ficam em blocos de 1024 registros (3 × 6000 valores float32, sem compressão), e que o servidor aceita pedidos de uma faixa de bytes. Assim, o código calcula a posição de cada bloco dentro do arquivo uma única vez, guarda essas posições, e baixa cada traço como um pedido de 72 KB, com 16 conexões em paralelo. Conferi que o traço baixado dessa forma é idêntico ao lido pela biblioteca HDF5. No total foram cerca de 400 MB de metadados e 720 MB de traços, em cerca de 17 minutos.</p>
+
+<h3>5.3 Seleção e divisão por estação</h3>
+<p>O STEAD é dominado por terremotos de SNR alto, que são fáceis para qualquer detector. Para comparar os métodos nos casos difíceis, os terremotos foram sorteados de forma estratificada: o espaço foi dividido em 7 faixas de SNR (abaixo de 5, 5 a 10, 10 a 15, 15 a 20, 20 a 30, 30 a 40 e acima de 40 dB) e 5 de magnitude (abaixo de 1, 1 a 2, 2 a 3, 3 a 4 e acima de 4), e cada célula recebeu o mesmo número de terremotos, quando havia. Por isso o subconjunto tem muito mais terremotos fracos que o STEAD original (Figura 9). Os ruídos foram sorteados ao acaso.</p>
+<figure>
+  <img src="img/distribuicao_subconjunto.png" alt="Distribuição do subconjunto">
+  <figcaption><b>Figura 9.</b> Terremotos do subconjunto final: SNR (mediana de 18,6 dB), magnitude (mediana de 2,1) e distância epicentral (mediana de 56,5 km). A maioria das magnitudes é local (ML) ou de duração (MD).</figcaption>
+</figure>
+<p>A divisão em treino, validação e teste foi feita por estação: cada estação foi sorteada para um dos três conjuntos com probabilidades de 70%, 15% e 15%, e todos os seus registros foram juntos. Se a divisão fosse aleatória por registro, a mesma estação estaria no treino e no teste, e a rede poderia reconhecer o ruído característico da estação em vez do terremoto. Com a divisão por estação, o teste mede a generalização para estações novas.</p>
+
+<h3>5.4 Vieses encontrados e limpeza</h3>
+<p>Antes de treinar, comparei as duas classes em aspectos que não deveriam separá-las. Foram encontrados três problemas.</p>
+<p>O primeiro é o tipo de canal. No STEAD, o canal HN (acelerômetro) aparece em 25,3% dos ruídos e em nenhum terremoto. Além disso, nos canais BH, o trecho antes da P dos terremotos não tem energia acima de cerca de 20 Hz, enquanto os ruídos do mesmo canal têm (Figura 10). Como esse trecho é só ruído de fundo nas duas classes, a diferença tem que vir de um processamento diferente dos traços de terremoto nesse canal, provavelmente uma reamostragem a partir de uma taxa menor. Nos canais HH as duas classes são iguais. A solução foi usar só os canais HH e EH, com a mesma proporção (75% e 25%) nas duas classes.</p>
+<figure>
+  <img src="img/03_vies_canais.png" style="width:90%" alt="Viés dos canais">
+  <figcaption><b>Figura 10.</b> Espectro dos 3 s antes da P, relativo à faixa de 2 a 15 Hz, em 150 registros de cada grupo (mediana e intervalo entre os quartis). Nos canais BH, os terremotos têm mediana de −95 dB entre 30 e 45 Hz, contra −35 dB nos ruídos. Nos canais HH as curvas coincidem (−11 e −12 dB).</figcaption>
+</figure>
+<p>O segundo problema são as componentes mortas. 170 registros tinham uma componente inteira zerada, e 168 deles eram de ruído. Uma componente zerada vira uma faixa constante no espectrograma e seria uma pista fácil. Esses registros foram retirados.</p>
+<p>O terceiro são as lacunas: trechos de 2 s ou mais quase sem sinal, com desvio padrão abaixo de 1% do típico do traço. Elas aparecem em 4,6% dos terremotos e em 1,0% dos ruídos, e também foram retiradas (276 registros). Depois da limpeza ficaram 9.554 registros.</p>
+<table>
+  <tr><th>Conjunto</th><th>Terremotos</th><th>Ruídos</th><th>Estações</th></tr>
+  <tr><td>Treino</td><td>3340</td><td>3403</td><td>770</td></tr>
+  <tr><td>Validação</td><td>720</td><td>705</td><td>177</td></tr>
+  <tr><td>Teste</td><td>710</td><td>676</td><td>174</td></tr>
+</table>
+<div class="tcap">Tabela 1. Subconjunto final depois da limpeza. Nenhuma estação aparece em dois conjuntos.</div>
+
+<h3>5.5 Pré-processamento e espectrogramas</h3>
+<p>Cada registro tem a média de cada componente removida e passa por um filtro passa-banda Butterworth de ordem 4 entre 1 e 45 Hz, aplicado em ida e volta para não deslocar as fases. O filtro tira as tendências de baixa frequência e a parte perto da frequência de Nyquist (50 Hz). Depois, o registro é dividido pelo maior valor absoluto entre as três componentes, o que preserva a amplitude relativa entre elas.</p>
+<p>O espectrograma de cada componente usa janelas de 100 amostras (1 s) com 50% de sobreposição e a janela padrão do SciPy (Tukey), com densidade espectral de potência e logaritmo na base 10. Ficam as frequências de 1 a 45 Hz, em passos de 1 Hz. O resultado são 45 frequências por 119 instantes por componente, e as três componentes formam uma imagem de 3 canais, como uma imagem RGB. Antes de entrar na CNN, a imagem é padronizada com a média e o desvio padrão do conjunto de treino.</p>
+
+<h3>5.6 Configuração do STA/LTA</h3>
+<p>O STA/LTA usa a componente Z filtrada da mesma forma. A nota de cada registro é a maior razão STA/LTA ao longo do traço, e o registro é classificado como terremoto se a nota passa do limiar. Como no STEAD a P chega em média aos 7 s e em 98% dos casos antes de 10 s, a escolha da LTA é crítica: com LTA de 10 s, a razão fica zerada justamente durante a chegada (Figura 2). Por isso testei STA de 0,5 e 1 s com LTA de 2, 3, 5 e 10 s, e escolhi a combinação e o limiar que dão o maior F1 na validação.</p>
+<table>
+  <tr><th>STA (s)</th><th>LTA 2 s</th><th>LTA 3 s</th><th>LTA 5 s</th><th>LTA 10 s</th></tr>
+  <tr><td>0,5</td><td>0,802</td><td>0,849</td><td>0,856</td><td>0,765</td></tr>
+  <tr><td>1,0</td><td>0,783</td><td>0,821</td><td><b>0,873</b></td><td>0,780</td></tr>
+</table>
+<div class="tcap">Tabela 2. F1 do STA/LTA na validação para cada combinação de janelas, com o melhor limiar de cada uma. A escolhida foi STA de 1 s e LTA de 5 s, com limiar de 3,17.</div>
+
+<h3>5.7 Arquitetura e treino da CNN</h3>
+<p>A CNN é propositalmente pequena, para treinar em poucos minutos num Mac. Ela tem três blocos de convolução 3×3 com preenchimento de borda, ReLU e max pooling 2×2, com 16, 32 e 64 filtros. A imagem passa de 45×119 para 22×59, 11×29 e 5×14. Os 64 mapas finais (4.480 valores) vão para uma camada densa de 64 neurônios com ReLU e dropout de 0,5, e daí para uma única saída. No total são 310.433 parâmetros, quase todos na primeira camada densa.</p>
+<figure>
+<div class="arch">
+  <div class="layer"><div class="blk" style="width:46px;height:62px;background:#f2e3c6"></div><div class="lbl">Entrada<br>3×45×119<br>(Z, N, E)</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:44px;height:60px;background:#f6d3d5"></div><div class="lbl">Conv 3×3<br>16 filtros<br>ReLU + pool</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:34px;height:44px;background:#f0b9bd"></div><div class="lbl">Conv 3×3<br>32 filtros<br>ReLU + pool</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:24px;height:30px;background:#e48f95"></div><div class="lbl">Conv 3×3<br>64 filtros<br>ReLU + pool</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:10px;height:70px;background:#d7e3ef"></div><div class="lbl">Achatamento<br>4480</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:10px;height:40px;background:#b8cde2"></div><div class="lbl">Densa 64<br>ReLU<br>dropout 0,5</div></div>
+  <div class="op">→</div>
+  <div class="layer"><div class="blk" style="width:14px;height:14px;background:#a8d5b0;border-radius:50%"></div><div class="lbl">Saída<br>sigmoide</div></div>
+</div>
+<figcaption><b>Figura 11.</b> Arquitetura da CNN. As dimensões de saída dos blocos são 16×22×59, 32×11×29 e 64×5×14.</figcaption>
+</figure>
+<p>O treino usa Adam com taxa de aprendizado de 0,001, lotes de 64 imagens e 15 épocas, com a entropia cruzada binária calculada junto com a sigmoide (BCEWithLogitsLoss do PyTorch, que é numericamente mais estável). Ao fim de cada época a perda é medida na validação, e os pesos da melhor época são mantidos. O limiar de decisão sobre a probabilidade também é escolhido na validação, pelo maior F1. Cada treino leva cerca de 30 s na GPU do Mac (MPS), e o processo foi repetido com 3 sementes.</p>
+<p>A Figura 12 mostra o que a rede treinada faz com dois exemplos. No terremoto, um filtro do primeiro bloco destaca a região acima da energia do evento. No terceiro bloco, o filtro mais ativo responde só na chegada do terremoto, em baixa frequência, perto dos 7 s. No ruído, o mesmo filtro do terceiro bloco quase não responde, a não ser nas bordas da imagem, e a probabilidade final é quase zero.</p>
+<figure>
+  <img src="img/mapas_ativacao.png" alt="Mapas de ativação">
+  <figcaption><b>Figura 12.</b> Espectrograma da componente Z (padronizado) e o mapa de ativação de um filtro de cada bloco, para um terremoto (acima) e um ruído (abaixo). Os filtros mostrados são os mais ativos para o terremoto. A coluna clara na borda direita do terceiro bloco é efeito do preenchimento com zeros na borda da imagem.</figcaption>
+</figure>
+
+<h3>5.8 Teste deslocado e aumento de dados</h3>
+<p>No STEAD, a chegada da P fica quase sempre entre 4 e 10 s do início do registro (Figura 13, esquerda). Isso cria um risco de atalho: a rede pode aprender "energia nos primeiros 10 s é terremoto". Para testar, criei uma versão deslocada de todos os registros, em que a P fica numa posição sorteada entre 20 e 50 s (Figura 13, direita). O deslocamento é circular: o fim do traço é emendado no começo, com uma transição suave de 1 s (pesos cosseno e seno) para a emenda não criar um degrau, que viraria um pulso falso no sinal filtrado. Os ruídos também são deslocados. Conferi que a P cai exatamente na posição sorteada e que o STA/LTA tem o mesmo desempenho nas duas versões, o que mostra que a emenda não cria sinais falsos.</p>
+<figure>
+  <img src="img/posicao_p.png" style="width:88%" alt="Posição da P">
+  <figcaption><b>Figura 13.</b> Instante de chegada da P nos terremotos do subconjunto: no STEAD original (esquerda) e na versão deslocada usada como teste de controle (direita).</figcaption>
+</figure>
+<p>Para corrigir o atalho, a CNN final é treinada com aumento de dados: a cada lote, cada espectrograma é rolado no tempo por um número sorteado de colunas. Assim a P aparece em qualquer posição durante o treino. A validação usada para escolher a melhor época e o limiar tem as duas versões, original e deslocada.</p>
+
+<!-- ===================== 6. RESULTADOS ===================== -->
+<h2 id="resultados">6. Resultados</h2>
+<h3>6.1 A primeira CNN aprendeu a posição da P</h3>
+<p>Treinada sem deslocamento, a CNN chegou a precisão de 0,996, recall de 0,986 e F1 de 0,991 no teste original, um resultado aparentemente excelente. No teste deslocado, porém, o recall foi zero: nenhum terremoto foi detectado quando a P estava fora dos primeiros 10 s. A rede tinha aprendido onde os terremotos costumam estar na janela do STEAD, e não como eles são. Com o aumento de dados, o recall ficou em 0,969 no teste original e 0,964 no deslocado. O STA/LTA tem 0,858 nos dois casos, porque só reage a mudanças de energia.</p>
+<figure>
+  <img src="img/08_teste_deslocamento.png" style="width:78%" alt="Teste de deslocamento">
+  <figcaption><b>Figura 14.</b> Recall no teste com a P na posição original e deslocada para 20 a 50 s. A CNN treinada sem deslocamento cai de 0,99 para zero. Com deslocamento no treino, o resultado não depende mais da posição.</figcaption>
+</figure>
+
+<h3>6.2 Métricas gerais</h3>
+<table>
+  <tr><th>Método</th><th>Precisão</th><th>Recall</th><th>F1</th><th>F1 (deslocado)</th></tr>
+  <tr><td>STA/LTA (STA 1 s, LTA 5 s)</td><td>0,880</td><td>0,858</td><td>0,869</td><td>0,866</td></tr>
+  <tr><td>CNN, semente 0</td><td>0,950</td><td>0,970</td><td>0,960</td><td>0,961</td></tr>
+  <tr><td>CNN, semente 1</td><td>0,971</td><td>0,975</td><td>0,973</td><td>0,972</td></tr>
+  <tr><td>CNN, semente 2</td><td>0,959</td><td>0,963</td><td>0,961</td><td>0,962</td></tr>
+</table>
+<div class="tcap">Tabela 3. Desempenho no teste (710 terremotos e 676 ruídos de 174 estações nunca vistas). A última coluna é o F1 no teste deslocado.</div>
+<p>A CNN supera o STA/LTA tanto em precisão quanto em recall, nas três sementes, com F1 entre 0,960 e 0,973 contra 0,869. A variação entre sementes é de cerca de 0,01 no F1. Na matriz de confusão (Figura 15), o STA/LTA perde 101 terremotos e dá 83 alarmes falsos. A CNN da semente 0 perde 21 terremotos e dá 36 alarmes falsos.</p>
+<figure>
+  <img src="img/06_matrizes_confusao.png" style="width:66%" alt="Matrizes de confusão">
+  <figcaption><b>Figura 15.</b> Matrizes de confusão no teste original para o STA/LTA e para a CNN da semente 0.</figcaption>
+</figure>
+<figure>
+  <img src="img/05_curvas_treino.png" style="width:60%" alt="Curvas de treino">
+  <figcaption><b>Figura 16.</b> Entropia cruzada no treino (tracejado) e na validação (contínuo) para as três sementes. A perda de validação acompanha a de treino e se estabiliza perto de 0,12 a partir da época 10.</figcaption>
+</figure>
+
+<h3>6.3 Recall por faixa de SNR e de magnitude</h3>
+<p>Este é o resultado principal do trabalho. A Figura 17 e a Tabela 4 mostram o recall de cada método entre os terremotos do teste, separados por faixa. Para a CNN aparece a média das três sementes e, na figura, a faixa entre a menor e a maior.</p>
+<figure>
+  <img src="img/07_recall_snr_magnitude.png" alt="Recall por SNR e magnitude">
+  <figcaption><b>Figura 17.</b> Recall por faixa de SNR (esquerda) e de magnitude (direita) no teste original. A área vermelha vai da pior à melhor semente da CNN. O número de terremotos de cada faixa aparece no eixo.</figcaption>
+</figure>
+<table>
+  <tr><th>SNR (dB)</th><th>n</th><th>STA/LTA</th><th>CNN (média)</th><th>CNN (mín. a máx.)</th></tr>
+  <tr><td>abaixo de 5</td><td>72</td><td>0,458</td><td>0,866</td><td>0,847 a 0,875</td></tr>
+  <tr><td>5 a 10</td><td>93</td><td>0,645</td><td>0,939</td><td>0,914 a 0,957</td></tr>
+  <tr><td>10 a 15</td><td>106</td><td>0,802</td><td>0,975</td><td>0,972 a 0,981</td></tr>
+  <tr><td>15 a 20</td><td>117</td><td>0,932</td><td>0,991</td><td>0,991</td></tr>
+  <tr><td>20 a 30</td><td>120</td><td>1,000</td><td>0,983</td><td>0,983</td></tr>
+  <tr><td>30 a 40</td><td>115</td><td>1,000</td><td>0,994</td><td>0,991 a 1,000</td></tr>
+  <tr><td>acima de 40</td><td>87</td><td>1,000</td><td>1,000</td><td>1,000</td></tr>
+</table>
+<div class="tcap">Tabela 4. Recall por faixa de SNR no teste original.</div>
+<p>A vantagem da CNN está concentrada no SNR baixo. Abaixo de 5 dB o STA/LTA detecta menos da metade dos terremotos (46%) e a CNN 87%. Entre 5 e 10 dB são 65% contra 94%, e entre 10 e 15 dB, 80% contra 98%. A partir de 20 dB o STA/LTA detecta todos, e a CNN fica entre 98% e 100%, um pouco abaixo. Ou seja, quando o terremoto é forte o detector simples basta, e a CNN faz diferença quando o sinal está perto do nível do ruído. No teste deslocado o padrão se repete: abaixo de 5 dB, 49% para o STA/LTA e 84% para a CNN.</p>
+<p>Por magnitude a diferença é menor e mais uniforme: o STA/LTA fica entre 0,83 e 0,93 e a CNN entre 0,96 e 0,98. A magnitude sozinha diz pouco sobre a dificuldade, porque um terremoto pequeno perto da estação pode ter SNR alto, e um grande e distante pode ter SNR baixo.</p>
+
+<h3>6.4 O que ainda separa as classes antes da P</h3>
+<p>Para ver se sobrou alguma diferença entre as classes que não vem do sismo, treinei uma regressão logística só com o espectro dos 3 s antes da P (de 0,5 a 3,5 s), usando os terremotos com P depois de 4 s. Nesse trecho as duas classes deveriam ser só ruído, e o esperado seria AUC de 0,5. A AUC no teste foi de 0,638. Ainda existe uma diferença fraca no ruído de fundo dos dois tipos de registro, talvez pelo horário ou pelas condições de gravação. Ela é muito menor que os vieses retirados, mas a CNN pode estar usando uma parte dela.</p>
+
+<h3>6.5 Exemplos de acertos e erros</h3>
+<figure>
+  <img src="img/09_exemplos_acertos_erros.png" alt="Exemplos de acertos e erros">
+  <figcaption><b>Figura 18.</b> Quatro casos da CNN da semente 0 no teste: componente Z filtrada (acima) e espectrograma (abaixo). No título, a probabilidade dada pela CNN e a razão máxima do STA/LTA (limiar de 3,17). Linhas azul e vermelha: chegadas da P e da S.</figcaption>
+</figure>
+<p>No primeiro caso, com SNR de 1,8 dB, a razão do STA/LTA chega só a 2,6, abaixo do limiar, e a CNN dá probabilidade de 0,99. A chegada quase não aparece no sinal, mas o espectrograma mostra uma faixa vertical fraca até cerca de 23 Hz no instante da P, que a CNN reconhece. No segundo, a CNN perde um terremoto de SNR 32 dB (M 2,0, a 72 km): a energia sobe na P e fica alta até o fim da janela, sem a queda da coda, e o espectrograma fica parecido com um ruído forte e constante. No terceiro, um registro rotulado como ruído da estação HL.KEK tem, perto de 5 s, uma faixa vertical até 35 Hz que parece um evento pequeno. Pode ser um terremoto não catalogado dentro do registro de ruído, isto é, um erro do rótulo e não da CNN. No quarto, o STA/LTA dispara com um pulso curto em torno de 25 Hz, de origem desconhecida, e a CNN acerta.</p>
+<p>Dos 21 terremotos perdidos pela CNN, 14 têm SNR abaixo de 10 dB. Dos outros 7, quatro são eventos de magnitude 3,4 a 4,4 a mais de 190 km, que chegam longos e com pouca energia em alta frequência, um tipo raro no treino. Metade dos 36 alarmes falsos (18) vem de só 6 estações (CN.RUBB, CN.BVCY, EC.SLOR, C1.AY03, HL.KEK e CI.VTV), o que indica que o ruído de algumas estações se parece mais com terremoto.</p>
+
+<!-- ===================== 7. DISCUSSÃO ===================== -->
+<h2 id="discussao">7. Discussão</h2>
+<h4>Por que a CNN ganha no SNR baixo</h4>
+<p>O STA/LTA decide só pela energia: se o terremoto não aumenta a energia da janela curta em relação à longa, ele não dispara. A CNN olha a forma do sinal no plano tempo-frequência. Mesmo quando a energia total quase não muda, um terremoto tem uma assinatura própria: um começo simultâneo em várias frequências, energia concentrada abaixo de 15 a 20 Hz e um decaimento gradual. O ruído costuma ter faixas estacionárias ou pulsos curtos. Além disso, a CNN usa as três componentes, enquanto o STA/LTA usa só a vertical. Com SNR alto essas vantagens não importam, porque a energia já basta.</p>
+<h4>Comparação com a literatura</h4>
+<p>O comportamento encontrado é o mesmo descrito no CRED: com SNR de 7 dB o CRED detectou 80% dos eventos e o STA/LTA 27%; aqui, entre 5 e 10 dB, foram 94% e 65%. Os números do EQTransformer no teste do STEAD (F1 de 1,0, e 0,95 para o STA/LTA) são maiores que os daqui, mas não são comparáveis diretamente. Naquele trabalho a divisão foi aleatória por registro (85%, 5% e 10%), com todos os canais e a distribuição natural do STEAD, dominada por SNR alto. Aqui a divisão é por estação, o teste foi enriquecido com terremotos fracos e os vieses de canal foram retirados, o que torna a tarefa mais difícil. O modelo também é muito menor (310 mil parâmetros, sem camadas recorrentes ou de atenção).</p>
+<h4>O que os atalhos ensinam</h4>
+<p>O ponto mais importante do projeto foi que os primeiros resultados estavam errados por motivos que não apareciam nas métricas. O STEAD foi montado com cuidado e é muito usado, e mesmo assim tem diferenças entre as classes que uma CNN aprende: tipo de canal, processamento dos traços BH, componentes zeradas, lacunas e a posição fixa da P. Sem o teste deslocado, a primeira CNN teria sido relatada com F1 de 0,991, quando na prática não detectava um terremoto fora dos primeiros 10 s, o que a tornaria inútil num registro contínuo. Os autores do EQTransformer usaram no treino justamente deslocamento do evento, lacunas artificiais e canais zerados, o que sugere que esses problemas são conhecidos na área, mas raramente medidos e relatados.</p>
+<h4>Custo e simplicidade</h4>
+<p>A abordagem espectrograma e CNN funcionou com uma rede pequena e poucos minutos de treino num notebook. A lição sobre atalhos vale para qualquer conjunto em que as classes foram gravadas ou processadas de formas diferentes: divisão por estação, testes de controle e deslocamentos no tempo são cuidados baratos e deveriam ser rotina.</p>
+
+<!-- ===================== 8. CONCLUSÃO ===================== -->
+<h2 id="conclusao">8. Conclusões e limitações</h2>
+<p>Uma CNN pequena sobre espectrogramas de três componentes detectou terremotos melhor que o STA/LTA em estações nunca vistas: F1 entre 0,960 e 0,973 contra 0,869, com menos terremotos perdidos (21 contra 101) e menos alarmes falsos (36 contra 83). A vantagem está nos terremotos fracos. Abaixo de 10 dB de SNR, a CNN detecta de 87% a 94% deles e o STA/LTA de 46% a 65%. Acima de 20 dB os dois detectam praticamente tudo.</p>
+<p>Para chegar a esse resultado foi preciso retirar vieses do STEAD que deixavam a tarefa artificialmente fácil e treinar com deslocamentos no tempo. A primeira CNN, com F1 de 0,991, tinha aprendido a posição da P na janela e falhava completamente quando a P mudava de lugar. Testes de controle como o teste deslocado e o classificador do trecho antes da P deveriam acompanhar qualquer resultado alto em conjuntos como o STEAD.</p>
+<div class="box">
+<p><b>Limitações.</b></p>
+<ul>
+  <li>Os registros são janelas de 60 s já cortadas, e não registro contínuo. Numa varredura de dias de dados os alarmes falsos pesariam muito mais, e eventos cortados na borda da janela seriam um problema novo.</li>
+  <li>Ainda sobra uma diferença fraca entre as classes no trecho antes da P (AUC de 0,638).</li>
+  <li>O teste foi estratificado por SNR e magnitude, então as métricas gerais não representam a distribuição natural do STEAD.</li>
+  <li>Só foram usados os canais HH e EH, e a rede não foi testada em outros sensores.</li>
+  <li>Alguns registros de ruído parecem conter eventos pequenos, o que indica erros de rótulo no próprio conjunto.</li>
+</ul>
+</div>
+<p>Como trabalhos futuros, ficam a aplicação da CNN em janelas deslizantes sobre registro contínuo, a estimativa do instante da P a partir dos mapas de ativação ou de uma saída por coluna do espectrograma, e o uso de aumento de dados mais completo, como soma de ruído real aos terremotos.</p>
+
+<!-- ===================== REFERÊNCIAS ===================== -->
+<h2 id="refs">Referências</h2>
+<div class="refs">
+<p>Allen, R. V. (1978). Automatic earthquake recognition and timing from single traces. <i>Bulletin of the Seismological Society of America</i>, 68(5), 1521–1532.</p>
+<p>Beyreuther, M., Barsch, R., Krischer, L., Megies, T., Behr, Y., Wassermann, J. (2010). ObsPy: A Python toolbox for seismology. <i>Seismological Research Letters</i>, 81(3), 530–533.</p>
+<p>Geirhos, R., Jacobsen, J.-H., Michaelis, C., Zemel, R., Brendel, W., Bethge, M., Wichmann, F. A. (2020). Shortcut learning in deep neural networks. <i>Nature Machine Intelligence</i>, 2, 665–673.</p>
+<p>Goodfellow, I., Bengio, Y., Courville, A. (2016). <i>Deep Learning</i>. MIT Press.</p>
+<p>Kingma, D. P., Ba, J. (2015). Adam: A method for stochastic optimization. <i>International Conference on Learning Representations (ICLR)</i>.</p>
+<p>Mousavi, S. M., Sheng, Y., Zhu, W., Beroza, G. C. (2019a). STanford EArthquake Dataset (STEAD): A global data set of seismic signals for AI. <i>IEEE Access</i>, 7, 179464–179476. Dados e figuras: github.com/smousavi05/STEAD (CC BY 4.0).</p>
+<p>Mousavi, S. M., Zhu, W., Sheng, Y., Beroza, G. C. (2019b). CRED: A deep residual network of convolutional and recurrent units for earthquake signal detection. <i>Scientific Reports</i>, 9, 10267. doi:10.1038/s41598-019-45748-1 (CC BY 4.0).</p>
+<p>Mousavi, S. M., Ellsworth, W. L., Zhu, W., Chuang, L. Y., Beroza, G. C. (2020). Earthquake transformer: an attentive deep-learning model for simultaneous earthquake detection and phase picking. <i>Nature Communications</i>, 11, 3952. doi:10.1038/s41467-020-17591-w (CC BY 4.0).</p>
+<p>Perol, T., Gharbi, M., Denolle, M. (2018). Convolutional neural network for earthquake detection and location. <i>Science Advances</i>, 4(2), e1700578.</p>
+<p>Srivastava, N., Hinton, G., Krizhevsky, A., Sutskever, I., Salakhutdinov, R. (2014). Dropout: A simple way to prevent neural networks from overfitting. <i>Journal of Machine Learning Research</i>, 15, 1929–1958.</p>
+<p>Trnkoczy, A. (2012). Understanding and parameter setting of STA/LTA trigger algorithm. In: Bormann, P. (Ed.), <i>New Manual of Seismological Observatory Practice 2 (NMSOP-2)</i>, IS 8.1. GFZ Potsdam.</p>
+<p>Woollam, J., Münchmeyer, J., Tilmann, F., Rietbrock, A., Lange, D., Bornstein, T., et al. (2022). SeisBench: A toolbox for machine learning in seismology. <i>Seismological Research Letters</i>, 93(3), 1695–1709.</p>
+<p>Zhu, W., Beroza, G. C. (2019). PhaseNet: a deep-neural-network-based seismic arrival-time picking method. <i>Geophysical Journal International</i>, 216(1), 261–273.</p>
+</div>
+
+<!-- ===================== APÊNDICE ===================== -->
+<h2 id="apendice">Apêndice: como reproduzir</h2>
+<p>O código está organizado em módulos na pasta <code>src/</code> e o projeto completo roda pelo notebook <code>notebooks/deteccao_terremotos.ipynb</code>. Com Python 3.12:</p>
+<pre>python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# baixa e prepara os dados em data/stead/ (cerca de 20 minutos)
+python -m src.prepare_data
+
+# roda tudo e gera as figuras (cerca de 3 minutos num Mac com Apple Silicon)
+jupyter nbconvert --to notebook --execute --inplace notebooks/deteccao_terremotos.ipynb</pre>
+<table>
+  <tr><th>Item</th><th>Valor</th></tr>
+  <tr><td>Registros</td><td>60 s, 100 Hz, componentes Z, N, E, canais HH e EH</td></tr>
+  <tr><td>Filtro</td><td>Butterworth ordem 4, 1 a 45 Hz, fase zero</td></tr>
+  <tr><td>Normalização</td><td>pico absoluto das três componentes</td></tr>
+  <tr><td>Espectrograma</td><td>janela de 1 s (Tukey), 50% de sobreposição, 1 a 45 Hz, log10; 3×45×119</td></tr>
+  <tr><td>CNN</td><td>conv 3×3 (16, 32, 64) + ReLU + max pooling 2×2; densa 64, dropout 0,5; 310.433 parâmetros</td></tr>
+  <tr><td>Treino</td><td>Adam, taxa 0,001, lote 64, 15 épocas, melhor época na validação, 3 sementes</td></tr>
+  <tr><td>Aumento de dados</td><td>rolagem aleatória no tempo de cada espectrograma</td></tr>
+  <tr><td>STA/LTA</td><td>classic_sta_lta, STA 1 s, LTA 5 s, limiar 3,17 (escolhidos na validação)</td></tr>
+  <tr><td>Teste deslocado</td><td>P sorteada entre 20 e 50 s, emenda com transição de 1 s</td></tr>
+</table>
+<div class="tcap">Tabela 5. Resumo dos parâmetros usados.</div>
+<p>As sementes são fixas. Na GPU do Mac (MPS) algumas operações não são determinísticas, então os números podem mudar um pouco na terceira casa decimal entre execuções.</p>
+
+</body>
+</html>

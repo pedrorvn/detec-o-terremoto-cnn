@@ -1,0 +1,413 @@
+% Apresentação do projeto final - Tópicos Especiais (PPGEEC/UFRN)
+% Baseada no modelo "UFRN Beamer Theme" (Alcemy G. V. Severino, Overleaf, CC BY 4.0):
+% tema Berlin, cores da UFRN, logo no canto e brasão ao fundo.
+\documentclass[t,aspectratio=169]{beamer}  % troque para [t] para o formato 4:3 original do modelo
+
+\usetheme{Berlin}
+\usecolortheme{ufrn}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\graphicspath{{figuras/}}
+\tikzset{
+  caixa/.style={draw=#1,fill=#1!10,rounded corners=3pt,align=center,text width=3.2cm,minimum height=1.25cm,font=\footnotesize,line width=0.8pt},
+  seta/.style={-{Stealth[length=2.5mm]},line width=1pt,color=black!55}}
+\logo{\includegraphics[height=0.7cm]{logo_UFRN}}
+
+% brasão da UFRN como marca-d'água, como no modelo
+\setbeamertemplate{background}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south east,opacity=0.16,inner sep=0pt] at ([xshift=0.6cm,yshift=1.0cm]current page.south east)
+      {\includegraphics[height=0.70\paperheight]{brasao}};
+  \end{tikzpicture}}
+
+% rodapé em uma linha, como no modelo: autor | título | data e página
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+  \begin{beamercolorbox}[wd=.333\paperwidth,ht=2.5ex,dp=1ex,center]{author in head/foot}%
+    \usebeamerfont{author in head/foot}\insertshortauthor
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.334\paperwidth,ht=2.5ex,dp=1ex,center]{title in head/foot}%
+    \usebeamerfont{title in head/foot}\insertshorttitle
+  \end{beamercolorbox}%
+  \begin{beamercolorbox}[wd=.333\paperwidth,ht=2.5ex,dp=1ex,right]{date in head/foot}%
+    \usebeamerfont{date in head/foot}\insertshortdate{}\hspace*{3em}\insertframenumber{} / \inserttotalframenumber\hspace*{2ex}
+  \end{beamercolorbox}}%
+  \vskip0pt%
+}
+
+\newcommand{\fonte}[1]{{\tiny\color{black!55}#1}}
+\newcommand{\grande}[1]{{\fontsize{30}{32}\selectfont\bfseries #1}}
+
+\title[Detecção de terremotos com CNN]{Detecção de terremotos com uma CNN sobre espectrogramas}
+\subtitle{Comparação com o detector clássico STA/LTA no STEAD}
+\author[Pedro Rêgo Vilar Neto]{Pedro Rêgo Vilar Neto}
+\institute[PPGEEC/UFRN]{Programa de Pós-Graduação em Engenharia Elétrica e de Computação (PPGEEC)\\Universidade Federal do Rio Grande do Norte\\[2pt]Tópicos Especiais: Machine Learning aplicado a dados geofísicos}
+\date[Dezembro de 2026]{Dezembro de 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Sumário}
+  \tableofcontents
+\end{frame}
+
+% =====================================================================
+\section{Introdução}
+
+\begin{frame}{Motivação: detectar os terremotos fracos}
+  \vspace{4mm}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \begin{block}{Detector clássico: STA/LTA}
+        Decide pela \textbf{energia} do sinal\\[2pt]
+        Simples e rápido, mas falha quando o terremoto quase não muda a energia
+      \end{block}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{Proposta: espectrograma e CNN}
+        Olha a \textbf{forma} do sinal em tempo e frequência\\[2pt]
+        Registro do solo $\rightarrow$ espectrograma $\rightarrow$ CNN
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vspace{8mm}
+  \begin{center}
+    \large A CNN detecta terremotos melhor que o STA/LTA?\\
+    E em que casos ela faz diferença?
+  \end{center}
+\end{frame}
+
+\begin{frame}{O problema: terremoto ou ruído em 60 segundos?}
+  \begin{center}
+    \includegraphics[width=0.80\textwidth]{01_exemplos_dados}
+  \end{center}
+  \vspace{-3mm}
+  \begin{minipage}{0.86\textwidth}\small
+  Em cima, o sinal (Z, N, E); embaixo, o espectrograma da Z. Azul e vermelho: chegadas das ondas P e S.
+  O caso difícil é o do meio: \alert{terremoto fraco}, quase invisível no sinal.
+  \end{minipage}
+\end{frame}
+
+% =====================================================================
+\section{Dados e método}
+
+\begin{frame}{Dados: STEAD, 1,27 milhão de registros rotulados}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \includegraphics[width=\textwidth]{lit_stead_mapa}\\
+      \fonte{Mousavi et al. (2019), STEAD, CC BY 4.0}
+    \end{column}
+    \begin{column}{0.42\textwidth}\small
+      \begin{itemize}\setlength\itemsep{3pt}
+        \item 60 s a 100 Hz, três componentes (Z, N, E)
+        \item Baixei só os traços escolhidos: cerca de 1 GB dos 91 GB
+        \item 9.554 registros, metade terremoto, metade ruído
+        \item Terremotos sorteados por faixa de SNR e magnitude
+        \item \textbf{Divisão por estação}: o teste tem \alert{174 estações} que a rede nunca viu
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Pipeline do projeto}
+  \vspace{1mm}
+  \centering
+  \begin{tikzpicture}[node distance=9mm]
+    \node[caixa=ufrnmedio] (stead) {\textbf{STEAD}\\leitura parcial: só os traços escolhidos};
+    \node[caixa=ufrnmedio,right=of stead] (sel) {\textbf{Seleção e limpeza}\\balanceada, por estação, sem vieses};
+    \node[caixa=ufrnmedio,right=of sel] (pre) {\textbf{Pré-processa\-mento}\\média, filtro de 1 a 45 Hz, normaliza pelo pico};
+    \node[caixa=ufrndestaque,below=6mm of pre,minimum height=1.0cm] (sta) {\textbf{STA/LTA}\\componente Z; janelas e limiar na validação};
+    \node[caixa=ufrndestaque,below=3mm of sta,minimum height=1.0cm] (cnn) {\textbf{Espectrograma e CNN}\\3$\times$45$\times$119; deslocamento no treino};
+    \node[caixa=ufrnclaro,text width=6.4cm,minimum height=2.4cm] (aval) at ($(stead)!0.5!(sel) + (0,-2.85)$) {\textbf{Avaliação no teste}\\[2pt]estações nunca vistas\\teste original e com a P deslocada\\recall por SNR e magnitude};
+    \draw[seta] (stead) -- (sel);
+    \draw[seta] (sel) -- (pre);
+    \draw[seta] (pre) -- (sta);
+    \draw[seta] (pre.east) -- ++(4mm,0) |- (cnn.east);
+    \draw[seta] (sta.west) -- (sta.west -| aval.east);
+    \draw[seta] (cnn.west) -- (cnn.west -| aval.east);
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Do sinal à imagem: o espectrograma}
+  \begin{columns}[c]
+    \begin{column}{0.64\textwidth}
+      \includegraphics[width=\textwidth]{teoria_espectrograma}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \begin{enumerate}\setlength\itemsep{4pt}
+        \item Janelas de 1 s, a cada 0,5 s
+        \item Espectro de cada janela, de 1 a 45 Hz
+        \item Logaritmo da potência
+        \item Z, N e E viram os 3 canais da imagem: \textbf{3 $\times$ 45 $\times$ 119}
+      \end{enumerate}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Os dois detectores: energia contra forma do sinal}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{STA/LTA (clássico)}
+        Energia do último 1 s $\div$ energia dos últimos 5 s; dispara acima de 3,17.\\[3pt]
+        \includegraphics[width=\textwidth]{04_stalta_exemplo}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{CNN (proposta)}
+        3 blocos de convolução 3$\times$3 (16, 32, 64 filtros), densa e sigmoide; 310 mil parâmetros, 30 s de treino.\\[3pt]
+        \includegraphics[width=\textwidth]{mapas_ativacao}
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Atalhos}
+
+\begin{frame}{A surpresa: 99\% no teste, zero com a P deslocada}
+  \begin{columns}[c]
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}\setlength\itemsep{6pt}
+        \item No STEAD, a onda P chega quase sempre entre 4 e 10 s
+        \item A rede aprendeu ``energia no começo = terremoto''
+        \item \alert{Correção}: rolar cada espectrograma no tempo, ao acaso, durante o treino
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \includegraphics[width=\textwidth]{08_teste_deslocamento}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Outros atalhos: diferenças que não vêm do sismo}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+      \includegraphics[width=\textwidth]{03_vies_canais}\\
+      \footnotesize Trecho antes da P (só ruído). No BH, os terremotos não têm nada acima de 20 Hz; no HH, as classes são iguais.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}p{0.56\textwidth}p{0.36\textwidth}@{}}
+        \toprule
+        \textbf{Atalho} & \textbf{Correção}\\
+        \midrule
+        Acelerômetro (HN) só no ruído & só canais HH e EH\\[2pt]
+        BH: terremotos sem energia acima de 20 Hz & só canais HH e EH\\[2pt]
+        Componente zerada (168 de 170 eram ruído) & registro retirado\\[2pt]
+        Lacunas: 4,6\% dos terremotos, 1,0\% dos ruídos & registro retirado\\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Resultados}
+
+\begin{frame}{Resultado geral: 174 estações nunca vistas}
+  \vspace{3mm}
+  \begin{columns}[T]
+    \begin{column}{0.44\textwidth}
+      \begin{block}{STA/LTA}
+        \centering\grande{0,869}\\[2pt]
+        F1 no teste\\[4pt]
+        101 terremotos perdidos\\83 alarmes falsos
+      \end{block}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{alertblock}{CNN (3 sementes)}
+        \centering{\color{ufrndestaque}\grande{0,96--0,97}}\\[2pt]
+        F1 no teste\\[4pt]
+        21 terremotos perdidos\\36 alarmes falsos (semente 0)
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vspace{5mm}
+  \small 710 terremotos e 676 ruídos. Com a P deslocada o F1 quase não muda:
+  0,866 (STA/LTA) e 0,961--0,972 (CNN).
+\end{frame}
+
+\begin{frame}{Resultado principal: a CNN ganha nos terremotos fracos}
+  \begin{center}
+    \includegraphics[width=0.94\textwidth]{07_recall_snr_magnitude}
+  \end{center}
+  \vspace{-2mm}
+  \begin{minipage}{0.86\textwidth}
+  Recall (STA/LTA $\rightarrow$ CNN):\quad
+  \alert{abaixo de 5 dB: 46\% $\rightarrow$ 87\%}\quad$\cdot$\quad
+  \alert{5--10 dB: 65\% $\rightarrow$ 94\%}\\
+  Acima de 20 dB os dois detectam praticamente tudo.
+  \end{minipage}
+\end{frame}
+
+\begin{frame}{Onde a CNN acerta e onde erra}
+  \begin{center}
+    \includegraphics[width=0.94\textwidth]{09_exemplos_acertos_erros}
+  \end{center}
+  \vspace{-2mm}
+  \begin{columns}[T]
+    \begin{column}{0.42\textwidth}\small
+      \textbf{21 perdidos}: 14 com SNR abaixo de 10 dB; 4 eventos grandes a mais de 190 km
+    \end{column}
+    \begin{column}{0.42\textwidth}\small
+      \textbf{36 alarmes falsos}: metade em 6 estações; um parece terremoto real rotulado como ruído
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Coerente com a literatura}
+  \vspace{3mm}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{CRED (Mousavi et al., 2019)}
+        Espectrograma das 3 componentes + CNN e LSTM\\[3pt]
+        Com SNR de 7 dB: \textbf{80\%} detectados (CRED) contra \textbf{27\%} (STA/LTA)\\[3pt]
+        \alert{Aqui, de 5 a 10 dB: 94\% contra 65\%}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{EQTransformer (Mousavi et al., 2020)}
+        Treinado no STEAD: F1 de 1,0 (STA/LTA 0,95)\\[3pt]
+        Divisão aleatória, todos os canais, SNR alto\\[3pt]
+        \alert{No treino, desloca o evento e cria lacunas: os atalhos medidos aqui}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Conclusão}
+
+\begin{frame}{Conclusões}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \begin{enumerate}\setlength\itemsep{6pt}
+        \item A CNN sobre espectrogramas funciona: F1 de 0,96--0,97 contra 0,87 do STA/LTA
+        \item A vantagem está nos terremotos fracos; nos fortes, o STA/LTA já basta
+        \item Métrica alta não basta: a primeira CNN tinha 0,99 usando um atalho. \alert{Testes de controle são necessários}
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Limitações}
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item Janelas de 60 s, não registro contínuo
+          \item Diferença fraca antes da P (AUC 0,64)
+          \item Só canais HH e EH
+          \item Teste enriquecido com terremotos fracos
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\section{Referências}
+
+\begin{frame}{Referências}
+  \scriptsize
+  \begin{itemize}\setlength\itemsep{3pt}
+    \item ALLEN, R. V. Automatic earthquake recognition and timing from single traces. \textit{Bulletin of the Seismological Society of America}, v. 68, n. 5, p. 1521--1532, 1978.
+    \item GEIRHOS, R. et al. Shortcut learning in deep neural networks. \textit{Nature Machine Intelligence}, v. 2, p. 665--673, 2020.
+    \item MOUSAVI, S. M. et al. STanford EArthquake Dataset (STEAD): a global data set of seismic signals for AI. \textit{IEEE Access}, v. 7, p. 179464--179476, 2019.
+    \item MOUSAVI, S. M. et al. CRED: a deep residual network of convolutional and recurrent units for earthquake signal detection. \textit{Scientific Reports}, v. 9, 10267, 2019.
+    \item MOUSAVI, S. M. et al. Earthquake transformer: an attentive deep-learning model for simultaneous earthquake detection and phase picking. \textit{Nature Communications}, v. 11, 3952, 2020.
+    \item WOOLLAM, J. et al. SeisBench: a toolbox for machine learning in seismology. \textit{Seismological Research Letters}, v. 93, n. 3, p. 1695--1709, 2022.
+    \item BEYREUTHER, M. et al. ObsPy: a Python toolbox for seismology. \textit{Seismological Research Letters}, v. 81, n. 3, p. 530--533, 2010.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Agradecimentos}
+  \vspace{12mm}
+  \begin{center}
+    {\Huge Obrigado!}\\[8mm]
+    {\Large Perguntas?}\\[10mm]
+    \small Pedro Rêgo Vilar Neto $\cdot$ PPGEEC/UFRN\\
+    Código, notebook e relatório: [link do repositório no GitHub]
+  \end{center}
+\end{frame}
+
+% =====================================================================
+\appendix
+\section*{Apoio}
+
+\begin{frame}{Apoio: por que LTA de 5 s e não de 10 s?}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \includegraphics[width=\textwidth]{04_stalta_exemplo}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \scriptsize
+      \begin{tabular}{@{}lcccc@{}}
+        \toprule
+        F1 validação & 2 s & 3 s & 5 s & 10 s\\
+        \midrule
+        STA 0,5 s & 0,802 & 0,849 & 0,856 & 0,765\\
+        STA 1 s & 0,783 & 0,821 & \textbf{0,873} & 0,780\\
+        \bottomrule
+      \end{tabular}\\[6pt]
+      \small A P chega em média aos 7 s. O ObsPy zera a razão durante a primeira janela LTA, então com 10 s a chegada fica escondida.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Apoio: por que o EQTransformer chega a F1 de 1,0?}
+  \vspace{3mm}
+  \centering\small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+     & \textbf{EQTransformer (2020)} & \textbf{Este projeto}\\
+    \midrule
+    Divisão & aleatória por registro & por estação\\
+    Canais & todos & só HH e EH\\
+    Teste & distribuição natural, SNR alto & enriquecido com SNR baixo\\
+    Modelo & conv + LSTM + atenção & CNN de 310 mil parâmetros\\
+    Entrada & sinal bruto & espectrograma\\
+    F1 do STA/LTA & 0,95 & 0,87\\
+    \bottomrule
+  \end{tabular}\\[6mm]
+  São testes diferentes: o daqui é mais difícil de propósito.
+\end{frame}
+
+\begin{frame}{Apoio: o que a CNN olha}
+  \begin{center}
+    \includegraphics[width=0.9\textwidth]{mapas_ativacao}
+  \end{center}
+  \vspace{-2mm}
+  \begin{minipage}{0.86\textwidth}\small
+  Um filtro do 3º bloco acende só na chegada do terremoto (perto de 7 s, baixa frequência) e quase não responde no ruído. A coluna clara na borda direita vem do preenchimento com zeros.
+  \end{minipage}
+\end{frame}
+
+\begin{frame}{Apoio: do traço à imagem da CNN}
+  \vspace{2mm}
+  \centering\small
+  \begin{tabular}{@{}p{0.42\textwidth}p{0.50\textwidth}@{}}
+    \toprule
+    \textbf{Passo} & \textbf{Por quê}\\
+    \midrule
+    Remove a média $\cdot$ (3, 6000) & tira o deslocamento constante do sensor\\
+    Passa-banda 1--45 Hz, ida e volta & tira o ruído do oceano e a borda do sensor sem atrasar a P\\
+    Divide pelo pico das 3 componentes & tira o ganho da estação, mantém a proporção Z:N:E\\
+    Janelas de 1 s, passo de 0,5 s & 1 Hz de resolução, P localizada em 0,5 s\\
+    Corta 1--45 Hz e aplica log$_{10}$ $\cdot$ (3, 45, 119) & comprime a faixa de amplitudes\\
+    Padroniza com o treino & entradas em torno de 0, sem usar o teste\\
+    No treino: rola no tempo ao acaso & a P aparece em qualquer posição\\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+\end{document}

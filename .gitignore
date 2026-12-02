@@ -1,0 +1,15 @@
+.venv/
+data/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+models/*.pt
+apresentacao_overleaf.zip
+relatorio/roteiro_e_perguntas.*
+apresentacao/*.aux
+apresentacao/*.log
+apresentacao/*.nav
+apresentacao/*.out
+apresentacao/*.snm
+apresentacao/*.toc

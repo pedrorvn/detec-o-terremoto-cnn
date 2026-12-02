@@ -129,8 +129,8 @@
 <!-- ===================== RESUMO ===================== -->
 <h2 id="resumo">Resumo</h2>
 <p>Este trabalho testa se uma CNN aplicada a espectrogramas detecta terremotos em sismogramas melhor que o detector clássico. Usei registros de 60 s com três componentes do Stanford Earthquake Dataset (STEAD) e comparei a CNN com o detector clássico STA/LTA. Os dados foram baixados de forma parcial, lendo do servidor só os traços escolhidos, e divididos em treino, validação e teste por estação, para que o teste só tivesse estações nunca vistas pela rede.</p>
-<p>A primeira CNN treinada chegou a F1 de 0,991 no teste, mas detectou zero terremotos quando a chegada da onda P foi deslocada para outra posição da janela: a rede tinha aprendido que, no STEAD, os terremotos começam quase sempre nos primeiros 10 s. Também encontrei diferenças entre as classes que não vêm do sismo: tipo de canal, processamento diferente dos traços de terremoto em canais BH, componentes zeradas e lacunas. Depois de retirar esses vieses e treinar com deslocamentos aleatórios no tempo, a CNN teve F1 entre 0,960 e 0,973 (três sementes), contra 0,869 do STA/LTA, e o resultado não muda com a P deslocada.</p>
-<p>A vantagem da CNN está nos terremotos fracos. Abaixo de 5 dB de SNR, o STA/LTA detecta 46% dos terremotos e a CNN 87%. Entre 5 e 10 dB, são 65% contra 94%. Acima de 20 dB os dois detectam praticamente tudo. O resultado concorda com a literatura (CRED, EQTransformer) e mostra que, sem testes de controle, um número alto no STEAD não garante que a rede aprendeu a detectar terremotos.</p>
+<p>A primeira CNN treinada chegou a F1 de 0,989 no teste, mas detectou menos de 1% dos terremotos quando a chegada da onda P foi deslocada para outra posição da janela: a rede tinha aprendido que, no STEAD, os terremotos começam quase sempre nos primeiros 10 s. Também encontrei diferenças entre as classes que não vêm do sismo: tipo de canal, processamento diferente dos traços de terremoto em canais BH, componentes zeradas e lacunas. Depois de retirar esses vieses e treinar com deslocamentos aleatórios no tempo, a CNN teve F1 entre 0,963 e 0,970 (três sementes), contra 0,876 do STA/LTA, e o resultado não muda com a P deslocada.</p>
+<p>A vantagem da CNN está nos terremotos fracos. Abaixo de 5 dB de SNR, o STA/LTA detecta 46% dos terremotos e a CNN 85%. Entre 5 e 10 dB, são 65% contra 93%. Acima de 20 dB os dois detectam praticamente tudo. O resultado concorda com a literatura (CRED, EQTransformer) e mostra que, sem testes de controle, um número alto no STEAD não garante que a rede aprendeu a detectar terremotos.</p>
 
 <!-- ===================== 1. INTRODUÇÃO ===================== -->
 <h2 id="intro">1. Introdução</h2>
@@ -270,7 +270,7 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
 <p>O STEAD é dominado por terremotos de SNR alto, que são fáceis para qualquer detector. Para comparar os métodos nos casos difíceis, os terremotos foram sorteados de forma estratificada: o espaço foi dividido em 7 faixas de SNR (abaixo de 5, 5 a 10, 10 a 15, 15 a 20, 20 a 30, 30 a 40 e acima de 40 dB) e 5 de magnitude (abaixo de 1, 1 a 2, 2 a 3, 3 a 4 e acima de 4), e cada célula recebeu o mesmo número de terremotos, quando havia. Por isso o subconjunto tem muito mais terremotos fracos que o STEAD original (Figura 9). Os ruídos foram sorteados ao acaso.</p>
 <figure>
   <img src="img/distribuicao_subconjunto.png" alt="Distribuição do subconjunto">
-  <figcaption><b>Figura 9.</b> Terremotos do subconjunto final: SNR (mediana de 18,6 dB), magnitude (mediana de 2,1) e distância epicentral (mediana de 56,5 km). A maioria das magnitudes é local (ML) ou de duração (MD).</figcaption>
+  <figcaption><b>Figura 9.</b> Terremotos do subconjunto final: SNR (mediana de 19,2 dB), magnitude (mediana de 2,2) e distância epicentral (mediana de 58,4 km). A maioria das magnitudes é local (ML) ou de duração (MD).</figcaption>
 </figure>
 <p>A divisão em treino, validação e teste foi feita por estação: cada estação foi sorteada para um dos três conjuntos com probabilidades de 70%, 15% e 15%, e todos os seus registros foram juntos. Se a divisão fosse aleatória por registro, a mesma estação estaria no treino e no teste, e a rede poderia reconhecer o ruído característico da estação em vez do terremoto. Com a divisão por estação, o teste mede a generalização para estações novas.</p>
 
@@ -282,12 +282,13 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
   <figcaption><b>Figura 10.</b> Espectro dos 3 s antes da P, relativo à faixa de 2 a 15 Hz, em 150 registros de cada grupo (mediana e intervalo entre os quartis). Nos canais BH, os terremotos têm mediana de −95 dB entre 30 e 45 Hz, contra −35 dB nos ruídos. Nos canais HH as curvas coincidem (−11 e −12 dB).</figcaption>
 </figure>
 <p>O segundo problema são as componentes mortas. 170 registros tinham uma componente inteira zerada, e 168 deles eram de ruído. Uma componente zerada vira uma faixa constante no espectrograma e seria uma pista fácil. Esses registros foram retirados.</p>
-<p>O terceiro são as lacunas: trechos de 2 s ou mais quase sem sinal, com desvio padrão abaixo de 1% do típico do traço. Elas aparecem em 4,6% dos terremotos e em 1,0% dos ruídos, e também foram retiradas (276 registros). Depois da limpeza ficaram 9.554 registros.</p>
+<p>O terceiro são as lacunas: trechos de 2 s ou mais quase sem sinal, com desvio padrão abaixo de 1% do nível de ruído do registro. Foram retirados 50 registros com lacunas, 48 de ruído e 2 de terremoto. Nos terremotos, o nível de ruído é medido só nas janelas antes da P. Na primeira versão da limpeza eu media no registro inteiro, e num terremoto forte e longo o evento dominava a referência: o ruído normal antes da P ficava abaixo de 1% e parecia uma lacuna. Com isso, 222 terremotos fortes (quase todos com SNR acima de 30 dB e magnitude acima de 3) tinham sido retirados por engano. Depois da correção ficaram 9.780 registros.</p>
+<p>A estratificação não deixa todas as células iguais porque algumas combinações quase não existem no STEAD. Nos canais HH e EH há só 6 terremotos com SNR abaixo de 5 dB e magnitude acima de 4, e 49 com magnitude entre 3 e 4. Essas células entram inteiras e a sobra é dividida entre as outras.</p>
 <table>
   <tr><th>Conjunto</th><th>Terremotos</th><th>Ruídos</th><th>Estações</th></tr>
-  <tr><td>Treino</td><td>3340</td><td>3403</td><td>770</td></tr>
-  <tr><td>Validação</td><td>720</td><td>705</td><td>177</td></tr>
-  <tr><td>Teste</td><td>710</td><td>676</td><td>174</td></tr>
+  <tr><td>Treino</td><td>3496</td><td>3403</td><td>776</td></tr>
+  <tr><td>Validação</td><td>750</td><td>705</td><td>177</td></tr>
+  <tr><td>Teste</td><td>750</td><td>676</td><td>180</td></tr>
 </table>
 <div class="tcap">Tabela 1. Subconjunto final depois da limpeza. Nenhuma estação aparece em dois conjuntos.</div>
 
@@ -299,8 +300,8 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
 <p>O STA/LTA usa a componente Z filtrada da mesma forma. A nota de cada registro é a maior razão STA/LTA ao longo do traço, e o registro é classificado como terremoto se a nota passa do limiar. Como no STEAD a P chega em média aos 7 s e em 98% dos casos antes de 10 s, a escolha da LTA é crítica: com LTA de 10 s, a razão fica zerada justamente durante a chegada (Figura 2). Por isso testei STA de 0,5 e 1 s com LTA de 2, 3, 5 e 10 s, e escolhi a combinação e o limiar que dão o maior F1 na validação.</p>
 <table>
   <tr><th>STA (s)</th><th>LTA 2 s</th><th>LTA 3 s</th><th>LTA 5 s</th><th>LTA 10 s</th></tr>
-  <tr><td>0,5</td><td>0,802</td><td>0,849</td><td>0,856</td><td>0,765</td></tr>
-  <tr><td>1,0</td><td>0,783</td><td>0,821</td><td><b>0,873</b></td><td>0,780</td></tr>
+  <tr><td>0,5</td><td>0,809</td><td>0,855</td><td>0,863</td><td>0,774</td></tr>
+  <tr><td>1,0</td><td>0,790</td><td>0,828</td><td><b>0,878</b></td><td>0,788</td></tr>
 </table>
 <div class="tcap">Tabela 2. F1 do STA/LTA na validação para cada combinação de janelas, com o melhor limiar de cada uma. A escolhida foi STA de 1 s e LTA de 5 s, com limiar de 3,17.</div>
 
@@ -342,29 +343,29 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
 <!-- ===================== 6. RESULTADOS ===================== -->
 <h2 id="resultados">6. Resultados</h2>
 <h3>6.1 A primeira CNN aprendeu a posição da P</h3>
-<p>Treinada sem deslocamento, a CNN chegou a precisão de 0,996, recall de 0,986 e F1 de 0,991 no teste original, um resultado aparentemente excelente. No teste deslocado, porém, o recall foi zero: nenhum terremoto foi detectado quando a P estava fora dos primeiros 10 s. A rede tinha aprendido onde os terremotos costumam estar na janela do STEAD, e não como eles são. Com o aumento de dados, o recall ficou em 0,969 no teste original e 0,964 no deslocado. O STA/LTA tem 0,858 nos dois casos, porque só reage a mudanças de energia.</p>
+<p>Treinada sem deslocamento, a CNN chegou a precisão de 0,991, recall de 0,988 e F1 de 0,989 no teste original, um resultado aparentemente excelente. No teste deslocado, porém, o recall foi de 0,007: quase nenhum terremoto foi detectado quando a P estava fora dos primeiros 10 s. A rede tinha aprendido onde os terremotos costumam estar na janela do STEAD, e não como eles são. Com o aumento de dados, o recall ficou em 0,962 no teste original e 0,964 no deslocado. O STA/LTA tem 0,865 e 0,867, porque só reage a mudanças de energia.</p>
 <figure>
   <img src="img/08_teste_deslocamento.png" style="width:78%" alt="Teste de deslocamento">
-  <figcaption><b>Figura 14.</b> Recall no teste com a P na posição original e deslocada para 20 a 50 s. A CNN treinada sem deslocamento cai de 0,99 para zero. Com deslocamento no treino, o resultado não depende mais da posição.</figcaption>
+  <figcaption><b>Figura 14.</b> Recall no teste com a P na posição original e deslocada para 20 a 50 s. A CNN treinada sem deslocamento cai de 0,99 para 0,01. Com deslocamento no treino, o resultado não depende mais da posição.</figcaption>
 </figure>
 
 <h3>6.2 Métricas gerais</h3>
 <table>
   <tr><th>Método</th><th>Precisão</th><th>Recall</th><th>F1</th><th>F1 (deslocado)</th></tr>
-  <tr><td>STA/LTA (STA 1 s, LTA 5 s)</td><td>0,880</td><td>0,858</td><td>0,869</td><td>0,866</td></tr>
-  <tr><td>CNN, semente 0</td><td>0,950</td><td>0,970</td><td>0,960</td><td>0,961</td></tr>
-  <tr><td>CNN, semente 1</td><td>0,971</td><td>0,975</td><td>0,973</td><td>0,972</td></tr>
-  <tr><td>CNN, semente 2</td><td>0,959</td><td>0,963</td><td>0,961</td><td>0,962</td></tr>
+  <tr><td>STA/LTA (STA 1 s, LTA 5 s)</td><td>0,887</td><td>0,865</td><td>0,876</td><td>0,876</td></tr>
+  <tr><td>CNN, semente 0</td><td>0,980</td><td>0,960</td><td>0,970</td><td>0,973</td></tr>
+  <tr><td>CNN, semente 1</td><td>0,973</td><td>0,953</td><td>0,963</td><td>0,968</td></tr>
+  <tr><td>CNN, semente 2</td><td>0,967</td><td>0,973</td><td>0,970</td><td>0,965</td></tr>
 </table>
-<div class="tcap">Tabela 3. Desempenho no teste (710 terremotos e 676 ruídos de 174 estações nunca vistas). A última coluna é o F1 no teste deslocado.</div>
-<p>A CNN supera o STA/LTA tanto em precisão quanto em recall, nas três sementes, com F1 entre 0,960 e 0,973 contra 0,869. A variação entre sementes é de cerca de 0,01 no F1. Na matriz de confusão (Figura 15), o STA/LTA perde 101 terremotos e dá 83 alarmes falsos. A CNN da semente 0 perde 21 terremotos e dá 36 alarmes falsos.</p>
+<div class="tcap">Tabela 3. Desempenho no teste (750 terremotos e 676 ruídos de 180 estações nunca vistas). A última coluna é o F1 no teste deslocado.</div>
+<p>A CNN supera o STA/LTA tanto em precisão quanto em recall, nas três sementes, com F1 entre 0,963 e 0,970 contra 0,876. A variação entre sementes é menor que 0,01 no F1. Na matriz de confusão (Figura 15), o STA/LTA perde 101 terremotos e dá 83 alarmes falsos. A CNN da semente 0 perde 30 terremotos e dá 15 alarmes falsos.</p>
 <figure>
   <img src="img/06_matrizes_confusao.png" style="width:66%" alt="Matrizes de confusão">
   <figcaption><b>Figura 15.</b> Matrizes de confusão no teste original para o STA/LTA e para a CNN da semente 0.</figcaption>
 </figure>
 <figure>
   <img src="img/05_curvas_treino.png" style="width:60%" alt="Curvas de treino">
-  <figcaption><b>Figura 16.</b> Entropia cruzada no treino (tracejado) e na validação (contínuo) para as três sementes. A perda de validação acompanha a de treino e se estabiliza perto de 0,12 a partir da época 10.</figcaption>
+  <figcaption><b>Figura 16.</b> Entropia cruzada no treino (tracejado) e na validação (contínuo) para as três sementes. A perda de validação acompanha a de treino e fica entre 0,09 e 0,15 a partir da época 10.</figcaption>
 </figure>
 
 <h3>6.3 Recall por faixa de SNR e de magnitude</h3>
@@ -375,49 +376,49 @@ LTA(<i>i</i>) = <span class="frac"><span>1</span><span><i>N</i><sub>l</sub></spa
 </figure>
 <table>
   <tr><th>SNR (dB)</th><th>n</th><th>STA/LTA</th><th>CNN (média)</th><th>CNN (mín. a máx.)</th></tr>
-  <tr><td>abaixo de 5</td><td>72</td><td>0,458</td><td>0,866</td><td>0,847 a 0,875</td></tr>
-  <tr><td>5 a 10</td><td>93</td><td>0,645</td><td>0,939</td><td>0,914 a 0,957</td></tr>
+  <tr><td>abaixo de 5</td><td>72</td><td>0,458</td><td>0,852</td><td>0,819 a 0,917</td></tr>
+  <tr><td>5 a 10</td><td>93</td><td>0,645</td><td>0,928</td><td>0,882 a 0,968</td></tr>
   <tr><td>10 a 15</td><td>106</td><td>0,802</td><td>0,975</td><td>0,972 a 0,981</td></tr>
-  <tr><td>15 a 20</td><td>117</td><td>0,932</td><td>0,991</td><td>0,991</td></tr>
-  <tr><td>20 a 30</td><td>120</td><td>1,000</td><td>0,983</td><td>0,983</td></tr>
-  <tr><td>30 a 40</td><td>115</td><td>1,000</td><td>0,994</td><td>0,991 a 1,000</td></tr>
-  <tr><td>acima de 40</td><td>87</td><td>1,000</td><td>1,000</td><td>1,000</td></tr>
+  <tr><td>15 a 20</td><td>117</td><td>0,932</td><td>0,972</td><td>0,949 a 0,983</td></tr>
+  <tr><td>20 a 30</td><td>121</td><td>1,000</td><td>0,978</td><td>0,975 a 0,983</td></tr>
+  <tr><td>30 a 40</td><td>120</td><td>1,000</td><td>0,983</td><td>0,975 a 1,000</td></tr>
+  <tr><td>acima de 40</td><td>121</td><td>1,000</td><td>0,997</td><td>0,992 a 1,000</td></tr>
 </table>
 <div class="tcap">Tabela 4. Recall por faixa de SNR no teste original.</div>
-<p>A vantagem da CNN está concentrada no SNR baixo. Abaixo de 5 dB o STA/LTA detecta menos da metade dos terremotos (46%) e a CNN 87%. Entre 5 e 10 dB são 65% contra 94%, e entre 10 e 15 dB, 80% contra 98%. A partir de 20 dB o STA/LTA detecta todos, e a CNN fica entre 98% e 100%, um pouco abaixo. Ou seja, quando o terremoto é forte o detector simples basta, e a CNN faz diferença quando o sinal está perto do nível do ruído. No teste deslocado o padrão se repete: abaixo de 5 dB, 49% para o STA/LTA e 84% para a CNN.</p>
-<p>Por magnitude a diferença é menor e mais uniforme: o STA/LTA fica entre 0,83 e 0,93 e a CNN entre 0,96 e 0,98. A magnitude sozinha diz pouco sobre a dificuldade, porque um terremoto pequeno perto da estação pode ter SNR alto, e um grande e distante pode ter SNR baixo.</p>
+<p>A vantagem da CNN está concentrada no SNR baixo. Abaixo de 5 dB o STA/LTA detecta menos da metade dos terremotos (46%) e a CNN 85%. Entre 5 e 10 dB são 65% contra 93%, e entre 10 e 15 dB, 80% contra 98%. A partir de 20 dB o STA/LTA detecta todos, e a CNN fica entre 98% e 100%, um pouco abaixo. Ou seja, quando o terremoto é forte o detector simples basta, e a CNN faz diferença quando o sinal está perto do nível do ruído. No teste deslocado o padrão se repete: abaixo de 5 dB, 49% para o STA/LTA e 84% para a CNN.</p>
+<p>Por magnitude a diferença é menor e mais uniforme: o STA/LTA fica entre 0,83 e 0,94 e a CNN entre 0,95 e 0,98. A magnitude sozinha diz pouco sobre a dificuldade, porque um terremoto pequeno perto da estação pode ter SNR alto, e um grande e distante pode ter SNR baixo.</p>
 
 <h3>6.4 O que ainda separa as classes antes da P</h3>
-<p>Para ver se sobrou alguma diferença entre as classes que não vem do sismo, treinei uma regressão logística só com o espectro dos 3 s antes da P (de 0,5 a 3,5 s), usando os terremotos com P depois de 4 s. Nesse trecho as duas classes deveriam ser só ruído, e o esperado seria AUC de 0,5. A AUC no teste foi de 0,638. Ainda existe uma diferença fraca no ruído de fundo dos dois tipos de registro, talvez pelo horário ou pelas condições de gravação. Ela é muito menor que os vieses retirados, mas a CNN pode estar usando uma parte dela.</p>
+<p>Para ver se sobrou alguma diferença entre as classes que não vem do sismo, treinei uma regressão logística só com o espectro dos 3 s antes da P (de 0,5 a 3,5 s), usando os terremotos com P depois de 4 s. Nesse trecho as duas classes deveriam ser só ruído, e o esperado seria AUC de 0,5. A AUC no teste foi de 0,635. Ainda existe uma diferença fraca no ruído de fundo dos dois tipos de registro, talvez pelo horário ou pelas condições de gravação. Ela é muito menor que os vieses retirados, mas a CNN pode estar usando uma parte dela.</p>
 
 <h3>6.5 Exemplos de acertos e erros</h3>
 <figure>
   <img src="img/09_exemplos_acertos_erros.png" alt="Exemplos de acertos e erros">
   <figcaption><b>Figura 18.</b> Quatro casos da CNN da semente 0 no teste: componente Z filtrada (acima) e espectrograma (abaixo). No título, a probabilidade dada pela CNN e a razão máxima do STA/LTA (limiar de 3,17). Linhas azul e vermelha: chegadas da P e da S.</figcaption>
 </figure>
-<p>No primeiro caso, com SNR de 1,8 dB, a razão do STA/LTA chega só a 2,6, abaixo do limiar, e a CNN dá probabilidade de 0,99. A chegada quase não aparece no sinal, mas o espectrograma mostra uma faixa vertical fraca até cerca de 23 Hz no instante da P, que a CNN reconhece. No segundo, a CNN perde um terremoto de SNR 32 dB (M 2,0, a 72 km): a energia sobe na P e fica alta até o fim da janela, sem a queda da coda, e o espectrograma fica parecido com um ruído forte e constante. No terceiro, um registro rotulado como ruído da estação HL.KEK tem, perto de 5 s, uma faixa vertical até 35 Hz que parece um evento pequeno. Pode ser um terremoto não catalogado dentro do registro de ruído, isto é, um erro do rótulo e não da CNN. No quarto, o STA/LTA dispara com um pulso curto em torno de 25 Hz, de origem desconhecida, e a CNN acerta.</p>
-<p>Dos 21 terremotos perdidos pela CNN, 14 têm SNR abaixo de 10 dB. Dos outros 7, quatro são eventos de magnitude 3,4 a 4,4 a mais de 190 km, que chegam longos e com pouca energia em alta frequência, um tipo raro no treino. Metade dos 36 alarmes falsos (18) vem de só 6 estações (CN.RUBB, CN.BVCY, EC.SLOR, C1.AY03, HL.KEK e CI.VTV), o que indica que o ruído de algumas estações se parece mais com terremoto.</p>
+<p>No primeiro caso, com SNR de 1,8 dB, a razão do STA/LTA chega só a 2,6, abaixo do limiar, e a CNN dá probabilidade de 0,99. A chegada quase não aparece no sinal, mas o espectrograma mostra uma faixa vertical fraca até cerca de 23 Hz no instante da P, que a CNN reconhece. No segundo, a CNN perde um terremoto de magnitude 3,5 a 191 km, com SNR de 26,7 dB, que o STA/LTA detecta. A energia sobe na P, sobe de novo na S perto de 31 s e fica alta até o fim da janela, sem a queda da coda, um formato comum nos eventos distantes e raro no treino. No terceiro, um ruído da estação CA.CARA recebe 0,99 da CNN. O espectrograma tem linhas horizontais fixas perto de 12 e 28 Hz, um ruído constante que a CNN confunde com terremoto, enquanto o STA/LTA não vê mudança de energia. No quarto, o STA/LTA dispara com dois pulsos curtos perto de 30 e 37 s, com energia em torno de 20 Hz e de origem desconhecida, e a CNN acerta com 0,03.</p>
+<p>Dos 30 terremotos perdidos pela CNN, 19 têm SNR abaixo de 10 dB. Dos outros 11, oito são eventos de magnitude 3,4 a 4,4 a mais de 190 km, que chegam longos e com pouca energia em alta frequência, um tipo raro no treino. Os 15 alarmes falsos vêm de 10 estações, e 8 deles de só 3 (9F.MTBA, CA.CARA e CN.RUBB), o que indica que o ruído de algumas estações se parece mais com terremoto.</p>
 
 <!-- ===================== 7. DISCUSSÃO ===================== -->
 <h2 id="discussao">7. Discussão</h2>
 <h4>Por que a CNN ganha no SNR baixo</h4>
 <p>O STA/LTA decide só pela energia: se o terremoto não aumenta a energia da janela curta em relação à longa, ele não dispara. A CNN olha a forma do sinal no plano tempo-frequência. Mesmo quando a energia total quase não muda, um terremoto tem uma assinatura própria: um começo simultâneo em várias frequências, energia concentrada abaixo de 15 a 20 Hz e um decaimento gradual. O ruído costuma ter faixas estacionárias ou pulsos curtos. Além disso, a CNN usa as três componentes, enquanto o STA/LTA usa só a vertical. Com SNR alto essas vantagens não importam, porque a energia já basta.</p>
 <h4>Comparação com a literatura</h4>
-<p>O comportamento encontrado é o mesmo descrito no CRED: com SNR de 7 dB o CRED detectou 80% dos eventos e o STA/LTA 27%; aqui, entre 5 e 10 dB, foram 94% e 65%. Os números do EQTransformer no teste do STEAD (F1 de 1,0, e 0,95 para o STA/LTA) são maiores que os daqui, mas não são comparáveis diretamente. Naquele trabalho a divisão foi aleatória por registro (85%, 5% e 10%), com todos os canais e a distribuição natural do STEAD, dominada por SNR alto. Aqui a divisão é por estação, o teste foi enriquecido com terremotos fracos e os vieses de canal foram retirados, o que torna a tarefa mais difícil. O modelo também é muito menor (310 mil parâmetros, sem camadas recorrentes ou de atenção).</p>
+<p>O comportamento encontrado é o mesmo descrito no CRED: com SNR de 7 dB o CRED detectou 80% dos eventos e o STA/LTA 27%; aqui, entre 5 e 10 dB, foram 93% e 65%. Os números do EQTransformer no teste do STEAD (F1 de 1,0, e 0,95 para o STA/LTA) são maiores que os daqui, mas não são comparáveis diretamente. Naquele trabalho a divisão foi aleatória por registro (85%, 5% e 10%), com todos os canais e a distribuição natural do STEAD, dominada por SNR alto. Aqui a divisão é por estação, o teste foi enriquecido com terremotos fracos e os vieses de canal foram retirados, o que torna a tarefa mais difícil. O modelo também é muito menor (310 mil parâmetros, sem camadas recorrentes ou de atenção).</p>
 <h4>O que os atalhos ensinam</h4>
-<p>O ponto mais importante do projeto foi que os primeiros resultados estavam errados por motivos que não apareciam nas métricas. O STEAD foi montado com cuidado e é muito usado, e mesmo assim tem diferenças entre as classes que uma CNN aprende: tipo de canal, processamento dos traços BH, componentes zeradas, lacunas e a posição fixa da P. Sem o teste deslocado, a primeira CNN teria sido relatada com F1 de 0,991, quando na prática não detectava um terremoto fora dos primeiros 10 s, o que a tornaria inútil num registro contínuo. Os autores do EQTransformer usaram no treino justamente deslocamento do evento, lacunas artificiais e canais zerados, o que sugere que esses problemas são conhecidos na área, mas raramente medidos e relatados.</p>
+<p>O ponto mais importante do projeto foi que os primeiros resultados estavam errados por motivos que não apareciam nas métricas. O STEAD foi montado com cuidado e é muito usado, e mesmo assim tem diferenças entre as classes que uma CNN aprende: tipo de canal, processamento dos traços BH, componentes zeradas, lacunas e a posição fixa da P. Sem o teste deslocado, a primeira CNN teria sido relatada com F1 de 0,989, quando na prática não detectava um terremoto fora dos primeiros 10 s, o que a tornaria inútil num registro contínuo. Os autores do EQTransformer usaram no treino justamente deslocamento do evento, lacunas artificiais e canais zerados, o que sugere que esses problemas são conhecidos na área, mas raramente medidos e relatados.</p>
 <h4>Custo e simplicidade</h4>
 <p>A abordagem espectrograma e CNN funcionou com uma rede pequena e poucos minutos de treino num notebook. A lição sobre atalhos vale para qualquer conjunto em que as classes foram gravadas ou processadas de formas diferentes: divisão por estação, testes de controle e deslocamentos no tempo são cuidados baratos e deveriam ser rotina.</p>
 
 <!-- ===================== 8. CONCLUSÃO ===================== -->
 <h2 id="conclusao">8. Conclusões e limitações</h2>
-<p>Uma CNN pequena sobre espectrogramas de três componentes detectou terremotos melhor que o STA/LTA em estações nunca vistas: F1 entre 0,960 e 0,973 contra 0,869, com menos terremotos perdidos (21 contra 101) e menos alarmes falsos (36 contra 83). A vantagem está nos terremotos fracos. Abaixo de 10 dB de SNR, a CNN detecta de 87% a 94% deles e o STA/LTA de 46% a 65%. Acima de 20 dB os dois detectam praticamente tudo.</p>
-<p>Para chegar a esse resultado foi preciso retirar vieses do STEAD que deixavam a tarefa artificialmente fácil e treinar com deslocamentos no tempo. A primeira CNN, com F1 de 0,991, tinha aprendido a posição da P na janela e falhava completamente quando a P mudava de lugar. Testes de controle como o teste deslocado e o classificador do trecho antes da P deveriam acompanhar qualquer resultado alto em conjuntos como o STEAD.</p>
+<p>Uma CNN pequena sobre espectrogramas de três componentes detectou terremotos melhor que o STA/LTA em estações nunca vistas: F1 entre 0,963 e 0,970 contra 0,876, com menos terremotos perdidos (30 contra 101) e menos alarmes falsos (15 contra 83). A vantagem está nos terremotos fracos. Abaixo de 10 dB de SNR, a CNN detecta de 85% a 93% deles e o STA/LTA de 46% a 65%. Acima de 20 dB os dois detectam praticamente tudo.</p>
+<p>Para chegar a esse resultado foi preciso retirar vieses do STEAD que deixavam a tarefa artificialmente fácil e treinar com deslocamentos no tempo. A primeira CNN, com F1 de 0,989, tinha aprendido a posição da P na janela e falhava completamente quando a P mudava de lugar. Testes de controle como o teste deslocado e o classificador do trecho antes da P deveriam acompanhar qualquer resultado alto em conjuntos como o STEAD.</p>
 <div class="box">
 <p><b>Limitações.</b></p>
 <ul>
   <li>Os registros são janelas de 60 s já cortadas, e não registro contínuo. Numa varredura de dias de dados os alarmes falsos pesariam muito mais, e eventos cortados na borda da janela seriam um problema novo.</li>
-  <li>Ainda sobra uma diferença fraca entre as classes no trecho antes da P (AUC de 0,638).</li>
+  <li>Ainda sobra uma diferença fraca entre as classes no trecho antes da P (AUC de 0,635).</li>
   <li>O teste foi estratificado por SNR e magnitude, então as métricas gerais não representam a distribuição natural do STEAD.</li>
   <li>Só foram usados os canais HH e EH, e a rede não foi testada em outros sensores.</li>
   <li>Alguns registros de ruído parecem conter eventos pequenos, o que indica erros de rótulo no próprio conjunto.</li>

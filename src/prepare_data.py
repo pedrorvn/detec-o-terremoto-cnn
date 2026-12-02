@@ -37,23 +37,32 @@ def main(data_dir="data/stead", n_per_class=5000, seed=0):
     clean(data_dir, sub, x)
 
 
-def bad_traces(x):
+def bad_traces(x, p_arrival=None):
     """Marca traços com canal morto ou com lacunas.
 
     Canal morto: uma componente inteira zerada (quase sempre ruído no STEAD).
-    Lacuna: 2 s ou mais quase sem sinal (desvio padrão abaixo de 1% do típico do
-    traço) em alguma componente, mais comum nos terremotos (4,6%) que no ruído (1,0%).
+    Lacuna: 2 s ou mais quase sem sinal (desvio padrão abaixo de 1% do nível do
+    ruído do traço) em alguma componente. Nos terremotos o nível do ruído é medido
+    só antes da onda P; se fosse medido no traço todo, num terremoto forte o evento
+    dominaria a referência e o ruído normal antes da P pareceria uma lacuna.
     """
     dead = (np.abs(x).max(axis=2) == 0).any(axis=1)
     xc = x - np.median(x, axis=2, keepdims=True)
-    w = xc.reshape(len(x), 3, 60, 100).std(-1)
-    low = w < 0.01 * np.maximum(np.median(w, axis=2, keepdims=True), 1e-12)
+    w = xc.reshape(len(x), 3, 60, 100).std(-1)          # desvio padrão em janelas de 1 s
+    ref = np.median(w, axis=2)                           # ruído: todas as janelas
+    if p_arrival is not None:
+        for i, p in enumerate(p_arrival):
+            n_pre = int(p // 100) if np.isfinite(p) else 0
+            if n_pre >= 2:                               # terremoto: só janelas antes da P
+                ref[i] = np.median(w[i, :, :n_pre], axis=1)
+    low = w < 0.01 * np.maximum(ref[..., None], 1e-12)
     gap = (low.sum(axis=2) >= 2).any(axis=1)
     return dead, gap & ~dead
 
 
 def clean(data_dir, sub, x):
-    dead, gap = bad_traces(x)
+    p = sub["trace_p_arrival_sample"].where(sub["label"] == 1).values.astype(float)
+    dead, gap = bad_traces(x, p)
     bad = dead | gap
     print(f"removidos {dead.sum()} traços com componente zerada e {gap.sum()} com lacunas")
     print(pd.crosstab(sub.loc[bad, "subset"], sub.loc[bad, "label"]))

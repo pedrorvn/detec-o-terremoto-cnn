@@ -116,9 +116,9 @@
       \begin{itemize}\setlength\itemsep{3pt}
         \item 60 s a 100 Hz, três componentes (Z, N, E)
         \item Baixei só os traços escolhidos: cerca de 1 GB dos 91 GB
-        \item 9.554 registros, metade terremoto, metade ruído
+        \item 9.780 registros, metade terremoto, metade ruído
         \item Terremotos sorteados por faixa de SNR e magnitude
-        \item \textbf{Divisão por estação}: o teste tem \alert{174 estações} que a rede nunca viu
+        \item \textbf{Divisão por estação}: o teste tem \alert{180 estações} que a rede nunca viu
       \end{itemize}
     \end{column}
   \end{columns}
@@ -179,7 +179,7 @@
 % =====================================================================
 \section{Atalhos}
 
-\begin{frame}{A surpresa: 99\% no teste, zero com a P deslocada}
+\begin{frame}{A surpresa: 99\% no teste, quase zero com a P deslocada}
   \begin{columns}[c]
     \begin{column}{0.36\textwidth}
       \begin{itemize}\setlength\itemsep{6pt}
@@ -209,7 +209,7 @@
         Acelerômetro (HN) só no ruído & só canais HH e EH\\[2pt]
         BH: terremotos sem energia acima de 20 Hz & só canais HH e EH\\[2pt]
         Componente zerada (168 de 170 eram ruído) & registro retirado\\[2pt]
-        Lacunas: 4,6\% dos terremotos, 1,0\% dos ruídos & registro retirado\\
+        Lacunas sem sinal (48 ruídos, 2 terremotos) & registro retirado\\
         \bottomrule
       \end{tabular}
     \end{column}
@@ -219,27 +219,27 @@
 % =====================================================================
 \section{Resultados}
 
-\begin{frame}{Resultado geral: 174 estações nunca vistas}
+\begin{frame}{Resultado geral: 180 estações nunca vistas}
   \vspace{3mm}
   \begin{columns}[T]
     \begin{column}{0.44\textwidth}
       \begin{block}{STA/LTA}
-        \centering\grande{0,869}\\[2pt]
+        \centering\grande{0,876}\\[2pt]
         F1 no teste\\[4pt]
         101 terremotos perdidos\\83 alarmes falsos
       \end{block}
     \end{column}
     \begin{column}{0.44\textwidth}
       \begin{alertblock}{CNN (3 sementes)}
-        \centering{\color{ufrndestaque}\grande{0,96--0,97}}\\[2pt]
+        \centering{\color{ufrndestaque}\grande{0,963--0,970}}\\[2pt]
         F1 no teste\\[4pt]
-        21 terremotos perdidos\\36 alarmes falsos (semente 0)
+        30 terremotos perdidos\\15 alarmes falsos (semente 0)
       \end{alertblock}
     \end{column}
   \end{columns}
   \vspace{5mm}
-  \small 710 terremotos e 676 ruídos. Com a P deslocada o F1 quase não muda:
-  0,866 (STA/LTA) e 0,961--0,972 (CNN).
+  \small 750 terremotos e 676 ruídos. Com a P deslocada o F1 quase não muda:
+  0,876 (STA/LTA) e 0,965--0,973 (CNN).
 \end{frame}
 
 \begin{frame}{Resultado principal: a CNN ganha nos terremotos fracos}
@@ -249,8 +249,8 @@
   \vspace{-2mm}
   \begin{minipage}{0.86\textwidth}
   Recall (STA/LTA $\rightarrow$ CNN):\quad
-  \alert{abaixo de 5 dB: 46\% $\rightarrow$ 87\%}\quad$\cdot$\quad
-  \alert{5--10 dB: 65\% $\rightarrow$ 94\%}\\
+  \alert{abaixo de 5 dB: 46\% $\rightarrow$ 85\%}\quad$\cdot$\quad
+  \alert{5--10 dB: 65\% $\rightarrow$ 93\%}\\
   Acima de 20 dB os dois detectam praticamente tudo.
   \end{minipage}
 \end{frame}
@@ -262,10 +262,10 @@
   \vspace{-2mm}
   \begin{columns}[T]
     \begin{column}{0.42\textwidth}\small
-      \textbf{21 perdidos}: 14 com SNR abaixo de 10 dB; 4 eventos grandes a mais de 190 km
+      \textbf{30 perdidos}: 19 com SNR abaixo de 10 dB, 8 grandes e distantes
     \end{column}
     \begin{column}{0.42\textwidth}\small
-      \textbf{36 alarmes falsos}: metade em 6 estações; um parece terremoto real rotulado como ruído
+      \textbf{15 alarmes falsos}: 8 deles em só 3 estações
     \end{column}
   \end{columns}
 \end{frame}
@@ -277,7 +277,7 @@
       \begin{block}{CRED (Mousavi et al., 2019)}
         Espectrograma das 3 componentes + CNN e LSTM\\[3pt]
         Com SNR de 7 dB: \textbf{80\%} detectados (CRED) contra \textbf{27\%} (STA/LTA)\\[3pt]
-        \alert{Aqui, de 5 a 10 dB: 94\% contra 65\%}
+        \alert{Aqui, de 5 a 10 dB: 93\% contra 65\%}
       \end{block}
     \end{column}
     \begin{column}{0.47\textwidth}
@@ -297,7 +297,7 @@
   \begin{columns}[T]
     \begin{column}{0.56\textwidth}
       \begin{enumerate}\setlength\itemsep{6pt}
-        \item A CNN sobre espectrogramas funciona: F1 de 0,96--0,97 contra 0,87 do STA/LTA
+        \item A CNN sobre espectrogramas funciona: F1 de 0,96--0,97 contra 0,88 do STA/LTA
         \item A vantagem está nos terremotos fracos; nos fortes, o STA/LTA já basta
         \item Métrica alta não basta: a primeira CNN tinha 0,99 usando um atalho. \alert{Testes de controle são necessários}
       \end{enumerate}
